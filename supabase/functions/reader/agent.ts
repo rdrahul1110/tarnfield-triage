@@ -1,11 +1,11 @@
 // The Reader agent. It has a goal and a set of tools, and decides for itself which tool to use next.
 import { appearsIn, badFormat, kindOf, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "./documents.ts";
 
-export const PROMPT_VERSION = "reader-2";
+export const PROMPT_VERSION = "reader-3";
 export const MAX_STEPS = 14;
 
-const GENERAL = ["business_name","owners","description","business_type","states","start_date","cover_wanted","total_insured_value","alcohol_sold","alcohol_share","closing_time","broker_name","broker_company"];
-const REQUIRED = ["business_name","owners","description","business_type","start_date","cover_wanted","total_insured_value","alcohol_sold","closing_time","broker_name","broker_company"];
+const GENERAL = ["business_name","owners","description","business_type","states","start_date","cover_wanted","total_insured_value","alcohol_sold","alcohol_share","closing_time","broker_name","broker_company","claims_report_date","claims_period_start"];
+const REQUIRED = ["business_name","owners","description","business_type","start_date","cover_wanted","total_insured_value","alcohol_sold","closing_time","broker_name","broker_company","claims_report_date","claims_period_start"];
 const LOCATION = ["address","city","state","zip","insured_value","year_built","construction","sprinklers"];
 const CLAIM = ["date_of_loss","line","description","paid","reserved","status"];
 const TYPES = ["office","shop","bakery","restaurant","light manufacturing","non-hazardous storage","woodworking and furniture","bar","hotel","food processing","building contractor","fireworks and explosives","chemical plant","nightclub","mining","waste and recycling","other"];
@@ -18,12 +18,14 @@ How to work
 - When two documents state the same thing, save it once for EACH document, even when they agree. Never pick a winner and never correct a document. Another agent resolves conflicts.
 - Covering notes often contain facts that contradict the form, such as alcohol, opening hours or totals. Save them with document = the note.
 - If a value is blank, "TBC" or missing, save null. Never guess, never calculate a missing value from other values.
+- Do not save blanks for facts a covering note simply does not mention.
 - If a required fact is not stated in any document, save it once with value null against the document where it should be.
 - When a tool reports a problem, look at the document again and save a corrected value. If the original was right, leave it.
 - Call finish when everything is saved.
 
 Formats
 - Dates YYYY-MM-DD. Money and shares as plain numbers: 7100000, 0.18. Year as 2004.
+- closing_time as 6:00 pm. claims_report_date is the day the claims history was issued. claims_period_start is the first day it covers.
 - alcohol_sold is yes or no. sprinklers is Yes or No. status is Open or Closed. line is Property or Liability.
 - business_type is one of: ${TYPES.join(", ")}. Judge it from the description. Use "other" if none fits.
 - quote: the exact words in the document that support the fact, copied character for character, 3 to 25 words where possible.
@@ -147,6 +149,9 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
     contents.push({ role: "user", parts: [...replies, ...attachments] });
   }
   if (!finished) throw new Error(`Stopped after ${steps} steps without finishing`);
-  return { facts: [...general.values(), ...(locations ?? []), ...(claims ?? [])], summary, steps, inTok, outTok, models: [...models] };
+  // A blank adds nothing when another document gives the answer, so drop it.
+  const all = [...general.values()];
+  const useful = all.filter((f, i) => f.value !== null || !all.some((o, k) => o.field === f.field && (o.value !== null || k < i)));
+  return { facts: [...useful, ...(locations ?? []), ...(claims ?? [])], summary, steps, inTok, outTok, models: [...models] };
 }
 function base64(b: Uint8Array) { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }

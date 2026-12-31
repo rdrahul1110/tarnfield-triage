@@ -15,6 +15,7 @@ for k in key:
     exp = [("general", 0, "business_name", k["business"], "application.pdf")] + [("general", 0, n, v, "application.pdf") for n, v in dict(owners=f["owners"], description=f["description"], business_type=f["business_type"], start_date=f["start_date"], total_insured_value=f["application_total"], alcohol_sold=f["alcohol_on_application"].lower(), closing_time=f["closing_on_application"], broker_name=f["broker_name"], broker_company=f["broker_company"]).items()]
     if f["alcohol_on_application"] == "Yes": exp.append(("general", 0, "alcohol_share", f["alcohol_share"], "application.pdf"))
     exp += [("general", 0, n, v, "covering_note.pdf") for n, v in k["note_facts"]]
+    exp += [("general", 0, "claims_report_date", "2026-12-14", "claims_history.pdf"), ("general", 0, "claims_period_start", "2020-01-01", "claims_history.pdf")]
     names = dict(addr="address", city="city", state="state", zip="zip", value="insured_value", year="year_built", cons="construction", spr="sprinklers")
     exp += [("location", i, names[a], v, None) for i, l in enumerate(f["locations"], 1) for a, v in l.items()]
     exp += [("claim", i, a, v, None) for i, c in enumerate(f["claims"], 1) for a, v in c.items()]

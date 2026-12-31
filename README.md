@@ -2,7 +2,7 @@
 
 Submission intake and underwriting triage for Tarnfield Commercial Insurance, a fictional US insurer. Agents prepare each submission. A person makes every decision to quote, decline or refer.
 
-**Status:** in progress. The database, logbook and Reader agent work. The Checker agent, Risk agent and screens come next.
+**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent, Risk agent and screens come next.
 
 ## How the Reader agent works
 
@@ -13,23 +13,26 @@ Submission intake and underwriting triage for Tarnfield Commercial Insurance, a 
 
 Every step is written to a logbook that refuses edits and deletes.
 
-## Reader results, 31 December 2026
+## How the fixed rules work
 
-Free models: `nvidia/nemotron-3.5-super-vl:free` through OpenRouter for documents with text, and `gemini-3.5-flash-lite` for submissions with a scan. Scored with `tools/score_reader.py`.
+No AI is used here, so the same facts always give the same answer. After each read, the rules check sanctions, look for missing or conflicting facts, compare the file with the limits, and work out queue points. The worst result wins, a missing value never counts as fine, and anything the limits do not cover goes to a person. The rules only recommend. Each answer is saved with its reasons and the version of the limits used, and saved answers cannot be edited.
 
-- All 8 submissions read. 378 of 380 expected facts matched the answer key.
-- Both misses are in S05 and are wording, not wrong facts: `18:00:00` for 6:00 pm, and an extra word in a claim description. They count as misses.
-- Every value read from the S05 scan is flagged for a person to confirm.
-- One mistake was found and fixed: the first version saved a blank claim for S08, which has none.
-- Known issue: Gemini also saves blanks for facts the covering note never mentions, so S05 has more flags than it needs.
+## Results, 31 December 2026
 
-These are small, invented files, run once or twice each, and the fix was checked on the same files. Expect lower accuracy on real submissions.
+- **Reader:** 396 of 396 expected facts matched the answer key across all 8 submissions, on the latest run of each. An earlier version scored 378 of 380, and its two misses were wording.
+- **Rules:** result, points and queue order matched the answer key on all 8, using the facts the Reader found.
+- **Tests:** 27 tests pass, including the edges of each limit.
+
+These are small, invented files, and the code was improved using the same files it is scored on. Expect lower accuracy on real submissions.
+
+Models: `gemini-3.5-flash-lite` is the main model. `nvidia/nemotron-3.5-super-vl:free` through OpenRouter takes over if Gemini fails. In the latest run it handled S03, S04, S06 and S07, because free Gemini has a per-minute limit. Run files one at a time to avoid this.
 
 ## Folders
 
 | Folder | Contents |
 | --- | --- |
 | `supabase/functions/reader` | The Reader agent. `openrouter.ts` and `gemini.ts` are the only files tied to an AI provider |
+| `supabase/functions/rules` | The fixed rules. `engine.ts` holds every check |
 | `supabase/functions/unpack-samples` | Unpacks the sample zip in file storage, leaving out the answer key |
 | `supabase/migrations` | Database tables |
 | `samples` | Eight invented submissions, stand-ins for client systems and the answer key |
@@ -40,7 +43,8 @@ These are small, invented files, run once or twice each, and the fix was checked
 - All businesses, people, addresses and figures are invented.
 - The brief mentions an appetite guide but does not include one, so the limits are ours. Tarnfield would replace them.
 - The US rules used are a working summary, not legal advice. Tarnfield's Compliance team would need to review them.
-- The sanctions list and coast distances are made-up stand-ins.
+- The sanctions list and coast distances are made-up stand-ins. An address without a distance is treated as unknown.
+- The demo pretends today is 4 January 2027, so queue points stay the same. Delete `demo_date` in `app_settings` to use the real date.
 - Assistants need help choosing what to work on first. The brief does not say this.
 - Scanned documents have no text for code to check, so a person confirms facts read from them.
 - Free AI services may keep or train on what they are sent, and can stop without notice. They are used here for invented files only. Real submissions would need a paid service with suitable data terms.

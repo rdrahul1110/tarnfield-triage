@@ -1,4 +1,4 @@
-// Connects the agent to Google Gemini. We use it for scanned documents, because it can read page images.
+// Connects the agent to Google Gemini. This is the main model. It can also read page images, so scans work too.
 // The agent speaks this format natively, so almost nothing needs translating here.
 // Each question has a time limit, because the free service sometimes takes a long time to reply.
 import { SYSTEM, TOOLS, type Llm } from "./agent.ts";

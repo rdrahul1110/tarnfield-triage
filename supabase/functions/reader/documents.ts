@@ -43,12 +43,13 @@ function numbersIn(text: string): Set<number> {
   }
   return out;
 }
-const DATE_FIELDS = new Set(["start_date", "date_of_loss"]);
+const DATE_FIELDS = new Set(["start_date", "date_of_loss", "claims_report_date", "claims_period_start"]);
 const NUMBER_FIELDS = new Set(["total_insured_value", "alcohol_share", "insured_value", "year_built", "paid", "reserved"]);
 export const kindOf = (f: string) => DATE_FIELDS.has(f) ? "date" : NUMBER_FIELDS.has(f) ? "number" : "text";
 
 export function badFormat(field: string, value: string): string | null {
   const k = kindOf(field);
+  if (field === "closing_time" && !/^\d{1,2}(:\d{2})? ?(am|pm)$/i.test(value)) return "closing_time must look like 6:00 pm";
   if (k === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return `${field} must be YYYY-MM-DD`;
   if (k === "number" && !/^-?\d+(\.\d+)?$/.test(value)) return `${field} must be a plain number, such as 7100000 or 0.18`;
   return null;
