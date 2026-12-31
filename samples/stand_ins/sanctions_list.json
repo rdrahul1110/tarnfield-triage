@@ -1,0 +1,15 @@
+{
+  "warning": "Invented names for a demo. Not the real OFAC list.",
+  "entries": [
+    {
+      "name": "VELMARSH, Dorian",
+      "type": "Individual",
+      "note": "Invented entry"
+    },
+    {
+      "name": "Quillstone Maritime Holdings",
+      "type": "Entity",
+      "note": "Invented entry"
+    }
+  ]
+}

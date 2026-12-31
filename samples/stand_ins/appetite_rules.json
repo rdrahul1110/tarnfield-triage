@@ -1,0 +1,77 @@
+{
+  "as_of_for_demo": "2027-01-04",
+  "states": [
+    "TX",
+    "FL",
+    "GA",
+    "NC",
+    "SC",
+    "TN",
+    "VA",
+    "OH",
+    "PA",
+    "IL"
+  ],
+  "business_types": {
+    "fits": [
+      "office",
+      "shop",
+      "bakery",
+      "restaurant",
+      "light manufacturing",
+      "non-hazardous storage"
+    ],
+    "review": [
+      "woodworking and furniture",
+      "bar",
+      "hotel",
+      "food processing",
+      "building contractor"
+    ],
+    "outside": [
+      "fireworks and explosives",
+      "chemical plant",
+      "nightclub",
+      "mining",
+      "waste and recycling"
+    ]
+  },
+  "limits": {
+    "total_value": {
+      "fits_max": 25000000.0,
+      "review_max": 50000000.0
+    },
+    "largest_building": {
+      "fits_max": 10000000.0,
+      "review_max": 20000000.0
+    },
+    "claims_count_5y": {
+      "fits_max": 2,
+      "review_max": 4
+    },
+    "claims_cost_5y": {
+      "fits_max": 100000.0,
+      "review_max": 500000.0
+    },
+    "coast_miles": {
+      "review_at_or_below": 10,
+      "note": "never outside on location alone"
+    },
+    "alcohol_share": {
+      "fits_max": 0.25,
+      "review_max": 0.5
+    }
+  },
+  "queue_points": {
+    "start_within_7_days": 30,
+    "start_8_to_14_days": 15,
+    "start_later": 0,
+    "fits": 30,
+    "review": 15,
+    "no_result_yet": 15,
+    "value_over_10m": 20,
+    "value_10m_or_less_or_unknown": 10,
+    "complete": 20,
+    "incomplete": 0
+  }
+}

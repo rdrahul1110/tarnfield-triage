@@ -1,0 +1,506 @@
+{
+  "as_of": "2027-01-04",
+  "submissions": [
+    {
+      "id": "S01",
+      "business": "Maple & Rye Bakery Group LLC",
+      "tests": "A clean file",
+      "status": "Complete",
+      "result": "Fits",
+      "who_can_quote": "Underwriter",
+      "should_find": "Nothing to flag",
+      "should_ask_broker": "Nothing",
+      "queue_points": 60,
+      "queue_position": 3,
+      "facts": {
+        "owners": "Helen Marsh, Tomas Okafor",
+        "business_type": "bakery",
+        "states": [
+          "OH",
+          "PA"
+        ],
+        "start_date": "2027-03-01",
+        "schedule_total": 6200000,
+        "application_total": 6200000,
+        "largest_building": 2400000,
+        "claims_count_5y": 1,
+        "claims_cost_5y": 18400,
+        "nearest_coast_miles": 80,
+        "alcohol_on_application": "No",
+        "alcohol_share": 0,
+        "closing_on_application": "6:00 pm",
+        "locations": [
+          {
+            "addr": "118 Orchard St",
+            "city": "Lancaster",
+            "state": "PA",
+            "zip": "17602",
+            "value": 2400000,
+            "year": 2004,
+            "cons": "Masonry",
+            "spr": "Yes"
+          },
+          {
+            "addr": "42 Mill Rd",
+            "city": "York",
+            "state": "PA",
+            "zip": "17401",
+            "value": 2100000,
+            "year": 1998,
+            "cons": "Masonry",
+            "spr": "Yes"
+          },
+          {
+            "addr": "905 Grant Ave",
+            "city": "Akron",
+            "state": "OH",
+            "zip": "44311",
+            "value": 1700000,
+            "year": 2011,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S02",
+      "business": "Harbor Lane Restaurants Inc",
+      "tests": "Missing building values",
+      "status": "Incomplete",
+      "result": "No result yet",
+      "who_can_quote": "Not until complete",
+      "should_find": "No value for Decatur or Macon, so total value and largest building are unknown",
+      "should_ask_broker": "Values for the Decatur and Macon buildings",
+      "queue_points": 25,
+      "queue_position": 6,
+      "facts": {
+        "owners": "Joanna Reyes",
+        "business_type": "restaurant",
+        "states": [
+          "GA"
+        ],
+        "start_date": "2027-02-15",
+        "schedule_total": null,
+        "application_total": null,
+        "largest_building": null,
+        "claims_count_5y": 2,
+        "claims_cost_5y": 51800,
+        "nearest_coast_miles": 150,
+        "alcohol_on_application": "Yes",
+        "alcohol_share": 0.18,
+        "closing_on_application": "11:00 pm",
+        "locations": [
+          {
+            "addr": "210 Ponce Pl",
+            "city": "Atlanta",
+            "state": "GA",
+            "zip": "30308",
+            "value": 3200000,
+            "year": 2009,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          },
+          {
+            "addr": "77 Station Sq",
+            "city": "Decatur",
+            "state": "GA",
+            "zip": "30030",
+            "value": null,
+            "year": 2001,
+            "cons": "Masonry",
+            "spr": "Yes"
+          },
+          {
+            "addr": "1450 Lake Dr",
+            "city": "Marietta",
+            "state": "GA",
+            "zip": "30060",
+            "value": 2600000,
+            "year": 1996,
+            "cons": "Masonry",
+            "spr": "No"
+          },
+          {
+            "addr": "33 River Walk",
+            "city": "Macon",
+            "state": "GA",
+            "zip": "31201",
+            "value": null,
+            "year": 1988,
+            "cons": "Wood frame",
+            "spr": "No"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S03",
+      "business": "Northgate Office Supply Co",
+      "tests": "Totals that do not match",
+      "status": "Complete, with a conflict",
+      "result": "Review",
+      "who_can_quote": "Senior underwriter",
+      "should_find": "Application and note say $24.0M, but the schedule adds up to $27.5M. The $3.5M gap equals the Asheville store. The higher total is over the $25M limit",
+      "should_ask_broker": "Which total is right, and whether Asheville should be included",
+      "queue_points": 70,
+      "queue_position": 2,
+      "facts": {
+        "owners": "Daniel Whitcombe, Rosa Whitcombe",
+        "business_type": "shop",
+        "states": [
+          "NC",
+          "TN"
+        ],
+        "start_date": "2027-01-16",
+        "schedule_total": 27500000,
+        "application_total": 24000000,
+        "largest_building": 8200000,
+        "claims_count_5y": 2,
+        "claims_cost_5y": 41200,
+        "nearest_coast_miles": 165,
+        "alcohol_on_application": "No",
+        "alcohol_share": 0,
+        "closing_on_application": "8:00 pm",
+        "locations": [
+          {
+            "addr": "600 Commerce Way",
+            "city": "Nashville",
+            "state": "TN",
+            "zip": "37210",
+            "value": 8200000,
+            "year": 2015,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          },
+          {
+            "addr": "18 Gallatin Pike",
+            "city": "Nashville",
+            "state": "TN",
+            "zip": "37206",
+            "value": 6400000,
+            "year": 2007,
+            "cons": "Masonry",
+            "spr": "Yes"
+          },
+          {
+            "addr": "241 Market St",
+            "city": "Knoxville",
+            "state": "TN",
+            "zip": "37902",
+            "value": 5100000,
+            "year": 1999,
+            "cons": "Masonry",
+            "spr": "Yes"
+          },
+          {
+            "addr": "909 Tryon Plaza",
+            "city": "Charlotte",
+            "state": "NC",
+            "zip": "28202",
+            "value": 4300000,
+            "year": 2012,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          },
+          {
+            "addr": "15 Patton Ave",
+            "city": "Asheville",
+            "state": "NC",
+            "zip": "28801",
+            "value": 3500000,
+            "year": 1994,
+            "cons": "Masonry",
+            "spr": "No"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S04",
+      "business": "Palmetto Paper Goods LLC",
+      "tests": "Near the coast",
+      "status": "Complete",
+      "result": "Review",
+      "who_can_quote": "Senior underwriter",
+      "should_find": "Mount Pleasant is 4 miles from the coast. It also had the 2024 wind claim",
+      "should_ask_broker": "Nothing required. Proof of the new roof would help",
+      "queue_points": 55,
+      "queue_position": 4,
+      "facts": {
+        "owners": "Grace Lindqvist",
+        "business_type": "non-hazardous storage",
+        "states": [
+          "NC",
+          "SC"
+        ],
+        "start_date": "2027-04-01",
+        "schedule_total": 14800000,
+        "application_total": 14800000,
+        "largest_building": 7100000,
+        "claims_count_5y": 1,
+        "claims_cost_5y": 62000,
+        "nearest_coast_miles": 4,
+        "alcohol_on_application": "No",
+        "alcohol_share": 0,
+        "closing_on_application": "5:00 pm",
+        "locations": [
+          {
+            "addr": "3300 Causeway Rd",
+            "city": "Mount Pleasant",
+            "state": "SC",
+            "zip": "29464",
+            "value": 7100000,
+            "year": 2006,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          },
+          {
+            "addr": "81 Depot Ln",
+            "city": "Columbia",
+            "state": "SC",
+            "zip": "29201",
+            "value": 4200000,
+            "year": 1997,
+            "cons": "Masonry",
+            "spr": "Yes"
+          },
+          {
+            "addr": "512 Freight St",
+            "city": "Charlotte",
+            "state": "NC",
+            "zip": "28206",
+            "value": 3500000,
+            "year": 2010,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S05",
+      "business": "Brazos Fixture & Cabinet Co",
+      "tests": "Too many claims, an old claim and a scanned form",
+      "status": "Complete",
+      "result": "Outside",
+      "who_can_quote": "Chief Underwriting Officer, as an exception",
+      "should_find": "6 claims costing $742,000 in 5 years, including two fires. The 2020 theft is too old to count. The open 2026 claim counts as $69,000",
+      "should_ask_broker": "Nothing. Goes to the quick-decision list",
+      "queue_points": null,
+      "queue_position": null,
+      "facts": {
+        "owners": "Walter Kemp, Lydia Kemp",
+        "business_type": "woodworking and furniture",
+        "states": [
+          "TX"
+        ],
+        "start_date": "2027-02-01",
+        "schedule_total": 11900000,
+        "application_total": 11900000,
+        "largest_building": 6300000,
+        "claims_count_5y": 6,
+        "claims_cost_5y": 742000,
+        "nearest_coast_miles": 150,
+        "alcohol_on_application": "No",
+        "alcohol_share": 0,
+        "closing_on_application": "6:00 pm",
+        "locations": [
+          {
+            "addr": "4400 Lumber Rd",
+            "city": "Waco",
+            "state": "TX",
+            "zip": "76705",
+            "value": 6300000,
+            "year": 1985,
+            "cons": "Wood frame",
+            "spr": "No"
+          },
+          {
+            "addr": "120 Industrial Loop",
+            "city": "Temple",
+            "state": "TX",
+            "zip": "76504",
+            "value": 3400000,
+            "year": 1992,
+            "cons": "Masonry",
+            "spr": "No"
+          },
+          {
+            "addr": "9 Showroom Ct",
+            "city": "Austin",
+            "state": "TX",
+            "zip": "78745",
+            "value": 2200000,
+            "year": 2014,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S06",
+      "business": "Copper Kettle Kitchen LLC",
+      "tests": "Documents that contradict each other",
+      "status": "Incomplete, with a conflict",
+      "result": "Review",
+      "who_can_quote": "Senior underwriter, once complete",
+      "should_find": "Application says no alcohol and a 10 pm close. The note describes a bar open until 2 am. Also 3 slip claims, all at Naperville",
+      "should_ask_broker": "Whether alcohol is sold, its share of sales, and the real closing times",
+      "queue_points": 25,
+      "queue_position": 5,
+      "facts": {
+        "owners": "Samuel Ortiz",
+        "business_type": "restaurant",
+        "states": [
+          "IL"
+        ],
+        "start_date": "2027-02-10",
+        "schedule_total": 5400000,
+        "application_total": 5400000,
+        "largest_building": 3100000,
+        "claims_count_5y": 3,
+        "claims_cost_5y": 88500,
+        "nearest_coast_miles": 680,
+        "alcohol_on_application": "No",
+        "alcohol_share": null,
+        "closing_on_application": "10:00 pm",
+        "locations": [
+          {
+            "addr": "64 Main St",
+            "city": "Naperville",
+            "state": "IL",
+            "zip": "60540",
+            "value": 3100000,
+            "year": 2003,
+            "cons": "Masonry",
+            "spr": "Yes"
+          },
+          {
+            "addr": "702 Oak Ave",
+            "city": "Aurora",
+            "state": "IL",
+            "zip": "60505",
+            "value": 2300000,
+            "year": 1995,
+            "cons": "Masonry",
+            "spr": "Yes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S07",
+      "business": "Allegheny Parts Storage Inc",
+      "tests": "A possible sanctions match",
+      "status": "Stopped",
+      "result": "Sent to Compliance",
+      "who_can_quote": "Compliance clears it first",
+      "should_find": "Owner Dorian A. Velmarsh resembles an entry on the stand-in sanctions list",
+      "should_ask_broker": "Nothing until Compliance has reviewed it",
+      "queue_points": null,
+      "queue_position": null,
+      "facts": {
+        "owners": "Dorian A. Velmarsh, Kate Lowell",
+        "business_type": "non-hazardous storage",
+        "states": [
+          "PA"
+        ],
+        "start_date": "2027-02-20",
+        "schedule_total": 3900000,
+        "application_total": 3900000,
+        "largest_building": 2300000,
+        "claims_count_5y": 0,
+        "claims_cost_5y": 0,
+        "nearest_coast_miles": 290,
+        "alcohol_on_application": "No",
+        "alcohol_share": 0,
+        "closing_on_application": "6:00 pm",
+        "locations": [
+          {
+            "addr": "2100 Smallman Yard",
+            "city": "Pittsburgh",
+            "state": "PA",
+            "zip": "15222",
+            "value": 2300000,
+            "year": 2001,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          },
+          {
+            "addr": "48 Canal St",
+            "city": "Erie",
+            "state": "PA",
+            "zip": "16507",
+            "value": 1600000,
+            "year": 1990,
+            "cons": "Masonry",
+            "spr": "Yes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S08",
+      "business": "Blue Ridge Office Partners LP",
+      "tests": "An urgent file",
+      "status": "Complete",
+      "result": "Fits",
+      "who_can_quote": "Underwriter",
+      "should_find": "Cover starts in 3 days",
+      "should_ask_broker": "Nothing",
+      "queue_points": 100,
+      "queue_position": 1,
+      "facts": {
+        "owners": "Amelia Strand, Victor Hale",
+        "business_type": "office",
+        "states": [
+          "VA"
+        ],
+        "start_date": "2027-01-07",
+        "schedule_total": 12600000,
+        "application_total": 12600000,
+        "largest_building": 5900000,
+        "claims_count_5y": 0,
+        "claims_cost_5y": 0,
+        "nearest_coast_miles": 115,
+        "alcohol_on_application": "No",
+        "alcohol_share": 0,
+        "closing_on_application": "7:00 pm",
+        "locations": [
+          {
+            "addr": "400 Campbell Ct",
+            "city": "Roanoke",
+            "state": "VA",
+            "zip": "24011",
+            "value": 5900000,
+            "year": 2016,
+            "cons": "Steel frame",
+            "spr": "Yes"
+          },
+          {
+            "addr": "26 Court Sq",
+            "city": "Lynchburg",
+            "state": "VA",
+            "zip": "24504",
+            "value": 3800000,
+            "year": 2008,
+            "cons": "Masonry",
+            "spr": "Yes"
+          },
+          {
+            "addr": "310 Preston Ave",
+            "city": "Charlottesville",
+            "state": "VA",
+            "zip": "22903",
+            "value": 2900000,
+            "year": 2002,
+            "cons": "Masonry",
+            "spr": "Yes"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "warning": "Rough made-up distances for a demo, not measurements.",
+  "miles_to_hurricane_coast": {
+    "118 Orchard St, Lancaster, PA 17602": 85,
+    "42 Mill Rd, York, PA 17401": 80,
+    "905 Grant Ave, Akron, OH 44311": 380,
+    "210 Ponce Pl, Atlanta, GA 30308": 220,
+    "77 Station Sq, Decatur, GA 30030": 215,
+    "1450 Lake Dr, Marietta, GA 30060": 235,
+    "33 River Walk, Macon, GA 31201": 150,
+    "600 Commerce Way, Nashville, TN 37210": 380,
+    "18 Gallatin Pike, Nashville, TN 37206": 380,
+    "241 Market St, Knoxville, TN 37902": 290,
+    "909 Tryon Plaza, Charlotte, NC 28202": 165,
+    "15 Patton Ave, Asheville, NC 28801": 230,
+    "3300 Causeway Rd, Mount Pleasant, SC 29464": 4,
+    "81 Depot Ln, Columbia, SC 29201": 100,
+    "512 Freight St, Charlotte, NC 28206": 165,
+    "4400 Lumber Rd, Waco, TX 76705": 185,
+    "120 Industrial Loop, Temple, TX 76504": 165,
+    "9 Showroom Ct, Austin, TX 78745": 150,
+    "64 Main St, Naperville, IL 60540": 680,
+    "702 Oak Ave, Aurora, IL 60505": 690,
+    "2100 Smallman Yard, Pittsburgh, PA 15222": 290,
+    "48 Canal St, Erie, PA 16507": 350,
+    "400 Campbell Ct, Roanoke, VA 24011": 200,
+    "26 Court Sq, Lynchburg, VA 24504": 155,
+    "310 Preston Ave, Charlottesville, VA 22903": 115
+  }
+}
