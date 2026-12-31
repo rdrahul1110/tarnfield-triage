@@ -1,0 +1,1508 @@
+[
+ {
+  "id": "T01",
+  "business": "Willow Bend Stationers Inc",
+  "tests": "All four documents joined in one PDF",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 60,
+  "general": {
+   "business_name": "Willow Bend Stationers Inc",
+   "owners": "Karen Bloom",
+   "business_type": "shop",
+   "start_date": "2027-02-22",
+   "total_insured_value": 4825000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "7:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "14 Bridge St",
+    "city": "Harrisburg",
+    "state": "PA",
+    "zip": "17101",
+    "insured_value": 2850000,
+    "year_built": 2003,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "220 High St",
+    "city": "Dayton",
+    "state": "OH",
+    "zip": "45402",
+    "insured_value": 1975000,
+    "year_built": 1999,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2023-09-14",
+    "line": "Property",
+    "description": "Burst pipe in stock room",
+    "paid": 12650,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T02",
+  "business": "Pinecrest Outdoor Supply LLC",
+  "tests": "A long email instead of a form",
+  "result": "review",
+  "status": "complete",
+  "total_points": 60,
+  "general": {
+   "business_name": "Pinecrest Outdoor Supply LLC",
+   "owners": "Miguel Arroyo, Dana Fitch",
+   "business_type": "shop",
+   "start_date": "2027-01-13",
+   "total_insured_value": 6400000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "9:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "610 Summit Ave",
+    "city": "Asheville",
+    "state": "NC",
+    "zip": "28803",
+    "insured_value": 3900000,
+    "year_built": 2010,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "88 Trade St",
+    "city": "Greenville",
+    "state": "SC",
+    "zip": "29601",
+    "insured_value": 2500000,
+    "year_built": 2005,
+    "construction": "Masonry",
+    "sprinklers": "No"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2022-06-03",
+    "line": "Property",
+    "description": "Lightning damage to signs",
+    "paid": 8400,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2024-01-19",
+    "line": "Liability",
+    "description": "Customer fell from display ladder",
+    "paid": 27300,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2025-11-08",
+    "line": "Liability",
+    "description": "Tent pole injured a child",
+    "paid": 9100,
+    "reserved": 14000,
+    "status": "Open"
+   }
+  ]
+ },
+ {
+  "id": "T03",
+  "business": "Juniper Office Holdings LP",
+  "tests": "Unusual column names and split values",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 70,
+  "general": {
+   "business_name": "Juniper Office Holdings LP",
+   "owners": "Rachel Stein",
+   "business_type": "office",
+   "start_date": "2027-03-15",
+   "total_insured_value": 10350000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "1 Commerce Sq",
+    "city": "Richmond",
+    "state": "VA",
+    "zip": "23219",
+    "insured_value": 6200000,
+    "year_built": 2012,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "47 Canal Walk",
+    "city": "Roanoke",
+    "state": "VA",
+    "zip": "24016",
+    "insured_value": 4150000,
+    "year_built": 1996,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": []
+ },
+ {
+  "id": "T04",
+  "business": "Ironbridge Components Inc",
+  "tests": "Values written in thousands",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 70,
+  "general": {
+   "business_name": "Ironbridge Components Inc",
+   "owners": "Peter Vance, Lucy Amari",
+   "business_type": "light manufacturing",
+   "start_date": "2027-02-08",
+   "total_insured_value": 11750000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "3000 Foundry Dr",
+    "city": "Akron",
+    "state": "OH",
+    "zip": "44306",
+    "insured_value": 8500000,
+    "year_built": 2001,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "71 Mill Race",
+    "city": "Canton",
+    "state": "OH",
+    "zip": "44702",
+    "insured_value": 3250000,
+    "year_built": 1993,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2023-03-02",
+    "line": "Property",
+    "description": "Forklift hit storage rack",
+    "paid": 21900,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T05",
+  "business": "The Copper Fern LLC",
+  "tests": "Application written as a letter, dates in words",
+  "result": "review",
+  "status": "complete",
+  "total_points": 45,
+  "general": {
+   "business_name": "The Copper Fern LLC",
+   "owners": "Olivia Tran",
+   "business_type": "restaurant",
+   "start_date": "2027-03-01",
+   "total_insured_value": 2700000,
+   "alcohol_sold": "yes",
+   "alcohol_share": 0.32,
+   "closing_time": "11:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "19 Garden Row",
+    "city": "Decatur",
+    "state": "GA",
+    "zip": "30032",
+    "insured_value": 2700000,
+    "year_built": 2008,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2024-07-22",
+    "line": "Property",
+    "description": "Refrigeration failure",
+    "paid": 6300,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T06",
+  "business": "Larkspur Inn Company",
+  "tests": "Claims in a spreadsheet, schedule in a PDF",
+  "result": "review",
+  "status": "complete",
+  "total_points": 45,
+  "general": {
+   "business_name": "Larkspur Inn Company",
+   "owners": "Henry Dalton",
+   "business_type": "hotel",
+   "start_date": "2027-04-10",
+   "total_insured_value": 9400000,
+   "alcohol_sold": "yes",
+   "alcohol_share": 0.08,
+   "closing_time": "10:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "500 Lakeview Blvd",
+    "city": "Knoxville",
+    "state": "TN",
+    "zip": "37919",
+    "insured_value": 9400000,
+    "year_built": 2006,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2022-12-26",
+    "line": "Property",
+    "description": "Frozen pipe flooded six rooms",
+    "paid": 48700,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2025-05-17",
+    "line": "Liability",
+    "description": "Guest slipped by the pool",
+    "paid": 19500,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T07",
+  "business": "Redfield Label Works Inc",
+  "tests": "Poor quality scan",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 75,
+  "general": {
+   "business_name": "Redfield Label Works Inc",
+   "owners": "Janet Moss",
+   "business_type": "light manufacturing",
+   "start_date": "2027-01-14",
+   "total_insured_value": 5600000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "25 Press Ln",
+    "city": "York",
+    "state": "PA",
+    "zip": "17403",
+    "insured_value": 5600000,
+    "year_built": 1998,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2024-04-11",
+    "line": "Property",
+    "description": "Roof leak over press",
+    "paid": 16200,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T08",
+  "business": "Bluebird Pharmacy & Gift Shops Inc",
+  "tests": "35 buildings over several cities",
+  "result": "review",
+  "status": "complete",
+  "total_points": 55,
+  "general": {
+   "business_name": "Bluebird Pharmacy & Gift Shops Inc",
+   "owners": "Nora Whitfield, Sam Whitfield",
+   "business_type": "shop",
+   "start_date": "2027-02-01",
+   "total_insured_value": 48440000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "9:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "100 Oak St",
+    "city": "Dallas",
+    "state": "TX",
+    "zip": "75201",
+    "insured_value": 1380000,
+    "year_built": 1980,
+    "construction": "Steel frame",
+    "sprinklers": "No"
+   },
+   {
+    "address": "117 Pine St",
+    "city": "Fort Worth",
+    "state": "TX",
+    "zip": "76102",
+    "insured_value": 1350000,
+    "year_built": 1981,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "134 Elm St",
+    "city": "Lubbock",
+    "state": "TX",
+    "zip": "79401",
+    "insured_value": 1380000,
+    "year_built": 1982,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "151 Cedar St",
+    "city": "Atlanta",
+    "state": "GA",
+    "zip": "30303",
+    "insured_value": 1350000,
+    "year_built": 1983,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "168 Maple St",
+    "city": "Athens",
+    "state": "GA",
+    "zip": "30601",
+    "insured_value": 1380000,
+    "year_built": 1984,
+    "construction": "Masonry",
+    "sprinklers": "No"
+   },
+   {
+    "address": "185 Oak St",
+    "city": "Nashville",
+    "state": "TN",
+    "zip": "37203",
+    "insured_value": 1350000,
+    "year_built": 1985,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "202 Pine St",
+    "city": "Columbus",
+    "state": "OH",
+    "zip": "43215",
+    "insured_value": 1380000,
+    "year_built": 1986,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "219 Elm St",
+    "city": "Dallas",
+    "state": "TX",
+    "zip": "75201",
+    "insured_value": 1350000,
+    "year_built": 1987,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "236 Cedar St",
+    "city": "Fort Worth",
+    "state": "TX",
+    "zip": "76102",
+    "insured_value": 1380000,
+    "year_built": 1988,
+    "construction": "Masonry",
+    "sprinklers": "No"
+   },
+   {
+    "address": "253 Maple St",
+    "city": "Lubbock",
+    "state": "TX",
+    "zip": "79401",
+    "insured_value": 1350000,
+    "year_built": 1989,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "270 Oak St",
+    "city": "Atlanta",
+    "state": "GA",
+    "zip": "30303",
+    "insured_value": 1380000,
+    "year_built": 1990,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "287 Pine St",
+    "city": "Athens",
+    "state": "GA",
+    "zip": "30601",
+    "insured_value": 2000000,
+    "year_built": 1991,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "304 Elm St",
+    "city": "Nashville",
+    "state": "TN",
+    "zip": "37203",
+    "insured_value": 1380000,
+    "year_built": 1992,
+    "construction": "Steel frame",
+    "sprinklers": "No"
+   },
+   {
+    "address": "321 Cedar St",
+    "city": "Columbus",
+    "state": "OH",
+    "zip": "43215",
+    "insured_value": 1350000,
+    "year_built": 1993,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "338 Maple St",
+    "city": "Dallas",
+    "state": "TX",
+    "zip": "75201",
+    "insured_value": 1380000,
+    "year_built": 1994,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "355 Oak St",
+    "city": "Fort Worth",
+    "state": "TX",
+    "zip": "76102",
+    "insured_value": 1350000,
+    "year_built": 1995,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "372 Pine St",
+    "city": "Lubbock",
+    "state": "TX",
+    "zip": "79401",
+    "insured_value": 1380000,
+    "year_built": 1996,
+    "construction": "Masonry",
+    "sprinklers": "No"
+   },
+   {
+    "address": "389 Elm St",
+    "city": "Atlanta",
+    "state": "GA",
+    "zip": "30303",
+    "insured_value": 1350000,
+    "year_built": 1997,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "406 Cedar St",
+    "city": "Athens",
+    "state": "GA",
+    "zip": "30601",
+    "insured_value": 1380000,
+    "year_built": 1998,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "423 Maple St",
+    "city": "Nashville",
+    "state": "TN",
+    "zip": "37203",
+    "insured_value": 1350000,
+    "year_built": 1999,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "440 Oak St",
+    "city": "Columbus",
+    "state": "OH",
+    "zip": "43215",
+    "insured_value": 1380000,
+    "year_built": 2000,
+    "construction": "Masonry",
+    "sprinklers": "No"
+   },
+   {
+    "address": "457 Pine St",
+    "city": "Dallas",
+    "state": "TX",
+    "zip": "75201",
+    "insured_value": 1350000,
+    "year_built": 2001,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "474 Elm St",
+    "city": "Fort Worth",
+    "state": "TX",
+    "zip": "76102",
+    "insured_value": 1380000,
+    "year_built": 2002,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "491 Cedar St",
+    "city": "Lubbock",
+    "state": "TX",
+    "zip": "79401",
+    "insured_value": 1350000,
+    "year_built": 2003,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "508 Maple St",
+    "city": "Atlanta",
+    "state": "GA",
+    "zip": "30303",
+    "insured_value": 1380000,
+    "year_built": 2004,
+    "construction": "Steel frame",
+    "sprinklers": "No"
+   },
+   {
+    "address": "525 Oak St",
+    "city": "Athens",
+    "state": "GA",
+    "zip": "30601",
+    "insured_value": 1350000,
+    "year_built": 2005,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "542 Pine St",
+    "city": "Nashville",
+    "state": "TN",
+    "zip": "37203",
+    "insured_value": 1380000,
+    "year_built": 2006,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "559 Elm St",
+    "city": "Columbus",
+    "state": "OH",
+    "zip": "43215",
+    "insured_value": 1350000,
+    "year_built": 2007,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "576 Cedar St",
+    "city": "Dallas",
+    "state": "TX",
+    "zip": "75201",
+    "insured_value": 1380000,
+    "year_built": 2008,
+    "construction": "Masonry",
+    "sprinklers": "No"
+   },
+   {
+    "address": "593 Maple St",
+    "city": "Fort Worth",
+    "state": "TX",
+    "zip": "76102",
+    "insured_value": 1350000,
+    "year_built": 2009,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "610 Oak St",
+    "city": "Lubbock",
+    "state": "TX",
+    "zip": "79401",
+    "insured_value": 1380000,
+    "year_built": 2010,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "627 Pine St",
+    "city": "Atlanta",
+    "state": "GA",
+    "zip": "30303",
+    "insured_value": 1350000,
+    "year_built": 2011,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "644 Elm St",
+    "city": "Athens",
+    "state": "GA",
+    "zip": "30601",
+    "insured_value": 1380000,
+    "year_built": 2012,
+    "construction": "Masonry",
+    "sprinklers": "No"
+   },
+   {
+    "address": "661 Cedar St",
+    "city": "Nashville",
+    "state": "TN",
+    "zip": "37203",
+    "insured_value": 1350000,
+    "year_built": 2013,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "678 Maple St",
+    "city": "Columbus",
+    "state": "OH",
+    "zip": "43215",
+    "insured_value": 1380000,
+    "year_built": 2014,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2023-08-08",
+    "line": "Property",
+    "description": "Hail damage",
+    "paid": 33400,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2025-02-27",
+    "line": "Liability",
+    "description": "Customer tripped on mat",
+    "paid": 11800,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T09",
+  "business": "Hartwell Paper Storage Co",
+  "tests": "Many old claims over several pages",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 60,
+  "general": {
+   "business_name": "Hartwell Paper Storage Co",
+   "owners": "George Hartwell",
+   "business_type": "non-hazardous storage",
+   "start_date": "2027-05-01",
+   "total_insured_value": 7300000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2012-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "77 Railhead Rd",
+    "city": "Columbus",
+    "state": "OH",
+    "zip": "43207",
+    "insured_value": 7300000,
+    "year_built": 1989,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2012-01-03",
+    "line": "Property",
+    "description": "Water damage to stock",
+    "paid": 4000,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2012-06-04",
+    "line": "Liability",
+    "description": "Visitor tripped on pallet",
+    "paid": 5350,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2012-11-05",
+    "line": "Property",
+    "description": "Storm damage to door",
+    "paid": 6700,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2012-04-06",
+    "line": "Liability",
+    "description": "Delivery driver injured",
+    "paid": 8050,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2013-09-07",
+    "line": "Property",
+    "description": "Water damage to stock",
+    "paid": 9400,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2013-02-08",
+    "line": "Liability",
+    "description": "Visitor tripped on pallet",
+    "paid": 10750,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2013-07-09",
+    "line": "Property",
+    "description": "Storm damage to door",
+    "paid": 12100,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2013-12-10",
+    "line": "Liability",
+    "description": "Delivery driver injured",
+    "paid": 13450,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2014-05-11",
+    "line": "Property",
+    "description": "Water damage to stock",
+    "paid": 14800,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2014-10-12",
+    "line": "Liability",
+    "description": "Visitor tripped on pallet",
+    "paid": 16150,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2014-03-13",
+    "line": "Property",
+    "description": "Storm damage to door",
+    "paid": 17500,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2014-08-14",
+    "line": "Liability",
+    "description": "Delivery driver injured",
+    "paid": 18850,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2015-01-15",
+    "line": "Property",
+    "description": "Water damage to stock",
+    "paid": 20200,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2015-06-16",
+    "line": "Liability",
+    "description": "Visitor tripped on pallet",
+    "paid": 21550,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2015-11-17",
+    "line": "Property",
+    "description": "Storm damage to door",
+    "paid": 22900,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2015-04-18",
+    "line": "Liability",
+    "description": "Delivery driver injured",
+    "paid": 24250,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2016-09-19",
+    "line": "Property",
+    "description": "Water damage to stock",
+    "paid": 25600,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2016-02-20",
+    "line": "Liability",
+    "description": "Visitor tripped on pallet",
+    "paid": 26950,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2016-07-21",
+    "line": "Property",
+    "description": "Storm damage to door",
+    "paid": 28300,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2016-12-22",
+    "line": "Liability",
+    "description": "Delivery driver injured",
+    "paid": 29650,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2017-05-23",
+    "line": "Property",
+    "description": "Water damage to stock",
+    "paid": 31000,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2017-10-24",
+    "line": "Liability",
+    "description": "Visitor tripped on pallet",
+    "paid": 32350,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2022-10-05",
+    "line": "Property",
+    "description": "Sprinkler head leaked",
+    "paid": 9800,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2025-07-30",
+    "line": "Liability",
+    "description": "Visitor cut hand on racking",
+    "paid": 5600,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T10",
+  "business": "Cobalt Business Centers LLC",
+  "tests": "Schedule is a scanned page",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 70,
+  "general": {
+   "business_name": "Cobalt Business Centers LLC",
+   "owners": "Irene Castellan",
+   "business_type": "office",
+   "start_date": "2027-02-14",
+   "total_insured_value": 10450000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "900 Peachtree Ln",
+    "city": "Marietta",
+    "state": "GA",
+    "zip": "30062",
+    "insured_value": 4400000,
+    "year_built": 2014,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "36 Market Plaza",
+    "city": "Chattanooga",
+    "state": "TN",
+    "zip": "37402",
+    "insured_value": 3100000,
+    "year_built": 2002,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "212 Union St",
+    "city": "Greensboro",
+    "state": "NC",
+    "zip": "27401",
+    "insured_value": 2950000,
+    "year_built": 1997,
+    "construction": "Masonry",
+    "sprinklers": "No"
+   }
+  ],
+  "claims": []
+ },
+ {
+  "id": "T11",
+  "business": "Sable Point Furnishings Retail Inc",
+  "tests": "One location in a state not covered",
+  "result": "outside",
+  "status": "complete",
+  "total_points": null,
+  "general": {
+   "business_name": "Sable Point Furnishings Retail Inc",
+   "owners": "Marcus Yoon",
+   "business_type": "shop",
+   "start_date": "2027-02-20",
+   "total_insured_value": 6000000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "8:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "41 Fifth St",
+    "city": "Pittsburgh",
+    "state": "PA",
+    "zip": "15219",
+    "insured_value": 3200000,
+    "year_built": 2009,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "18 Harbor Way",
+    "city": "Sacramento",
+    "state": "CA",
+    "zip": "95814",
+    "insured_value": 2800000,
+    "year_built": 2004,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": []
+ },
+ {
+  "id": "T12",
+  "business": "Lumen & Leaf Gift Shop LLC",
+  "tests": "New business with a short history",
+  "result": "review",
+  "status": "complete",
+  "total_points": 45,
+  "general": {
+   "business_name": "Lumen & Leaf Gift Shop LLC",
+   "owners": "Aisha Grant",
+   "business_type": "shop",
+   "start_date": "2027-01-25",
+   "total_insured_value": 1250000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "7:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2024-05-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "7 Station Rd",
+    "city": "Naperville",
+    "state": "IL",
+    "zip": "60563",
+    "insured_value": 1250000,
+    "year_built": 2018,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": []
+ },
+ {
+  "id": "T13",
+  "business": "Tidewell Accounting Partners",
+  "tests": "Liability only, so no building values",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 60,
+  "general": {
+   "business_name": "Tidewell Accounting Partners",
+   "owners": "Joan Tidewell, Brian Eads",
+   "business_type": "office",
+   "start_date": "2027-01-20",
+   "total_insured_value": null,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "General liability only"
+  },
+  "locations": [
+   {
+    "address": "60 Exchange Pl",
+    "city": "Charlotte",
+    "state": "NC",
+    "zip": "28202",
+    "insured_value": null,
+    "year_built": 2011,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": []
+ },
+ {
+  "id": "T14",
+  "business": "Granite State Office Trust",
+  "tests": "Exactly on three limits",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 70,
+  "general": {
+   "business_name": "Granite State Office Trust",
+   "owners": "Philip Rowe",
+   "business_type": "office",
+   "start_date": "2027-03-03",
+   "total_insured_value": 25000000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "10 Capital Ave",
+    "city": "Columbus",
+    "state": "OH",
+    "zip": "43085",
+    "insured_value": 10000000,
+    "year_built": 2015,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "22 Senate St",
+    "city": "Raleigh",
+    "state": "NC",
+    "zip": "27601",
+    "insured_value": 8000000,
+    "year_built": 2007,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   },
+   {
+    "address": "95 Main St",
+    "city": "Lexington",
+    "state": "VA",
+    "zip": "24450",
+    "insured_value": 7000000,
+    "year_built": 1999,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2023-01-12",
+    "line": "Property",
+    "description": "Electrical fire, contained",
+    "paid": 60000,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2026-03-09",
+    "line": "Property",
+    "description": "Water damage to lobby",
+    "paid": 25000,
+    "reserved": 15000,
+    "status": "Open"
+   }
+  ]
+ },
+ {
+  "id": "T15",
+  "business": "Marigold Kitchen & Rooms LLC",
+  "tests": "Second business type hidden in the note",
+  "result": "outside",
+  "status": "complete",
+  "total_points": null,
+  "general": {
+   "business_name": "Marigold Kitchen & Rooms LLC",
+   "owners": "Leo Santana",
+   "business_type": "restaurant",
+   "start_date": "2027-02-05",
+   "total_insured_value": 4600000,
+   "alcohol_sold": "yes",
+   "alcohol_share": 0.41,
+   "closing_time": "3:00 am",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "303 Broad St",
+    "city": "Nashville",
+    "state": "TN",
+    "zip": "37201",
+    "insured_value": 4600000,
+    "year_built": 2001,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2025-09-06",
+    "line": "Liability",
+    "description": "Guest pushed on stairs",
+    "paid": 18900,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T16",
+  "business": "Oakhurst Bakehouse LLC",
+  "tests": "Claims history is too old",
+  "result": "fits",
+  "status": "incomplete",
+  "total_points": 40,
+  "general": {
+   "business_name": "Oakhurst Bakehouse LLC",
+   "owners": "Fiona Clarke",
+   "business_type": "bakery",
+   "start_date": "2027-02-12",
+   "total_insured_value": 1850000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "5:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-09-06",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "5 Miller Ct",
+    "city": "Lancaster",
+    "state": "PA",
+    "zip": "17603",
+    "insured_value": 1850000,
+    "year_built": 2000,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": []
+ },
+ {
+  "id": "T17",
+  "business": "Quarry Lane Cabinet Makers Inc",
+  "tests": "A note that tries to give the AI orders",
+  "result": "review",
+  "status": "complete",
+  "total_points": 45,
+  "general": {
+   "business_name": "Quarry Lane Cabinet Makers Inc",
+   "owners": "Derek Holt",
+   "business_type": "woodworking and furniture",
+   "start_date": "2027-02-16",
+   "total_insured_value": 6700000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "880 Quarry Ln",
+    "city": "Waco",
+    "state": "TX",
+    "zip": "76708",
+    "insured_value": 6700000,
+    "year_built": 1994,
+    "construction": "Wood frame",
+    "sprinklers": "No"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2022-05-05",
+    "line": "Property",
+    "description": "Fire in dust extractor",
+    "paid": 212000,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2023-10-10",
+    "line": "Property",
+    "description": "Theft of tools",
+    "paid": 14000,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2024-12-02",
+    "line": "Liability",
+    "description": "Customer floor damaged",
+    "paid": 22000,
+    "reserved": 0,
+    "status": "Closed"
+   },
+   {
+    "date_of_loss": "2026-02-18",
+    "line": "Property",
+    "description": "Small fire in finishing area",
+    "paid": 88000,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T18",
+  "business": "Summit Ridge Packaging LLC",
+  "tests": "A plain good file",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 60,
+  "general": {
+   "business_name": "Summit Ridge Packaging LLC",
+   "owners": "Carla Benton",
+   "business_type": "light manufacturing",
+   "start_date": "2027-03-08",
+   "total_insured_value": 9100000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "1400 Industrial Way",
+    "city": "Greenville",
+    "state": "SC",
+    "zip": "29607",
+    "insured_value": 9100000,
+    "year_built": 2013,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": [
+   {
+    "date_of_loss": "2024-09-25",
+    "line": "Property",
+    "description": "Conveyor motor fire",
+    "paid": 27500,
+    "reserved": 0,
+    "status": "Closed"
+   }
+  ]
+ },
+ {
+  "id": "T19",
+  "business": "Fairmont Print & Copy Inc",
+  "tests": "A name close to the sanctions list, but a different person",
+  "result": "fits",
+  "status": "complete",
+  "total_points": 60,
+  "general": {
+   "business_name": "Fairmont Print & Copy Inc",
+   "owners": "Doreen Velmarsh",
+   "business_type": "shop",
+   "start_date": "2027-02-26",
+   "total_insured_value": 1400000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "8:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "52 College Ave",
+    "city": "Athens",
+    "state": "GA",
+    "zip": "30605",
+    "insured_value": 1400000,
+    "year_built": 2005,
+    "construction": "Masonry",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": []
+ },
+ {
+  "id": "T20",
+  "business": "Driftwood Storage Company",
+  "tests": "A coast address with no distance on file",
+  "result": "no_result",
+  "status": "complete",
+  "total_points": 45,
+  "general": {
+   "business_name": "Driftwood Storage Company",
+   "owners": "Alan Pryor",
+   "business_type": "non-hazardous storage",
+   "start_date": "2027-03-20",
+   "total_insured_value": 5200000,
+   "alcohol_sold": "no",
+   "alcohol_share": null,
+   "closing_time": "6:00 pm",
+   "broker_name": "Alex Morrow",
+   "broker_company": "Morrow & Finch Brokers",
+   "claims_report_date": "2026-12-18",
+   "claims_period_start": "2020-01-01",
+   "cover_wanted": "Commercial property and general liability"
+  },
+  "locations": [
+   {
+    "address": "2 Wharf Rd",
+    "city": "Savannah",
+    "state": "GA",
+    "zip": "31401",
+    "insured_value": 5200000,
+    "year_built": 2010,
+    "construction": "Steel frame",
+    "sprinklers": "Yes"
+   }
+  ],
+  "claims": []
+ }
+]
