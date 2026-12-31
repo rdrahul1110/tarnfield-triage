@@ -1,7 +1,7 @@
 // The Reader agent. It has a goal and a set of tools, and decides for itself which tool to use next.
-import { appearsIn, badFormat, kindOf, openDoc, quoteFound, type Doc, type ReadDoc } from "./documents.ts";
+import { appearsIn, badFormat, kindOf, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "./documents.ts";
 
-export const PROMPT_VERSION = "reader-1";
+export const PROMPT_VERSION = "reader-2";
 export const MAX_STEPS = 14;
 
 const GENERAL = ["business_name","owners","description","business_type","states","start_date","cover_wanted","total_insured_value","alcohol_sold","alcohol_share","closing_time","broker_name","broker_company"];
@@ -48,13 +48,14 @@ export const TOOLS = [{ functionDeclarations: [
 export type Fact = { grp: "general" | "location" | "claim"; item_no: number; field: string; value: string | null; document_id: string | null; page: number | null; quote: string | null; confidence: number; source_verified: boolean; needs_check: boolean };
 // deno-lint-ignore no-explicit-any
 type Any = any;
-export type Llm = (contents: Any[]) => Promise<{ content: Any; inTok: number; outTok: number }>;
+export type Llm = (contents: Any[]) => Promise<{ content: Any; inTok: number; outTok: number; model?: string }>;
 export type Log = (action: string, detail: Record<string, unknown>) => Promise<void>;
 
 export async function runReader(docs: Doc[], llm: Llm, log: Log) {
   const open = new Map<string, ReadDoc>();
   const general = new Map<string, Fact>();
   let locations: Fact[] | null = null, claims: Fact[] | null = null;
+  const models = new Set<string>();
   let inTok = 0, outTok = 0, refusals = 0, summary = "", steps = 0, finished = false;
   let problems: string[] = [];
 
@@ -89,6 +90,7 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
     steps++;
     const r = await llm(contents);
     inTok += r.inTok; outTok += r.outTok;
+    if (r.model) models.add(r.model);
     contents.push(r.content);
     const calls = (r.content?.parts ?? []).filter((p: Any) => p.functionCall).map((p: Any) => p.functionCall);
     if (!calls.length) { contents.push({ role: "user", parts: [{ text: "Use a tool. Call finish when everything is saved." }] }); continue; }
@@ -102,9 +104,10 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
         else {
           const o = open.get(d.file_name) ?? await openDoc(d);
           open.set(d.file_name, o);
-          if (d.mime_type === "application/pdf") {
-            out = { note: o.scanned ? "This is a scan. Read the attached pages by eye." : "The pages are attached. The text is also below.", text: o.text };
-            attachments.push({ text: `Pages of ${d.file_name}:` }, { inlineData: { mimeType: d.mime_type, data: base64(d.bytes) } });
+          if (o.scanned) {
+            // No text inside, so the AI has to look at the page. Documents with text are sent as text only.
+            out = { note: "This is a scan with no text. Read the attached page image by eye." };
+            attachments.push({ text: `Pages of ${d.file_name}:` }, ...scanImages(d.bytes).map((x) => ({ inlineData: { mimeType: x.mimeType, data: base64(x.bytes) } })));
           } else out = { text: o.text };
           await log("read_document", { file: d.file_name, scanned: o.scanned });
         }
@@ -120,12 +123,16 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
       } else if (c.name === "save_locations" || c.name === "save_claims") {
         const isLoc = c.name === "save_locations";
         const facts: Fact[] = [], errors: string[] = [];
-        (a[isLoc ? "locations" : "claims"] ?? []).forEach((x: Any, i: number) => {
+        const rows: Any[] = a[isLoc ? "locations" : "claims"] ?? [];
+        // A claim with no date and no amounts is not a claim, such as a "no claims reported" line.
+        const real = isLoc ? rows : rows.filter((x) => x.date_of_loss || x.paid || x.reserved);
+        if (real.length < rows.length) errors.push(`${rows.length - real.length} row(s) had no date or amounts, so they were not saved as claims. If there are no claims, an empty list is right`);
+        real.forEach((x: Any, i: number) => {
           for (const f of isLoc ? LOCATION : CLAIM) { const m = make(isLoc ? "location" : "claim", i + 1, f, x[f], x); if (m.error) errors.push(`Row ${i + 1}: ${m.error}`); else facts.push(m.fact!); }
         });
         if (isLoc) locations = facts; else claims = facts;
         out = report(facts, errors);
-        await log(c.name, { rows: (a[isLoc ? "locations" : "claims"] ?? []).length, problems });
+        await log(c.name, { rows: real.length, problems });
       } else if (c.name === "finish") {
         const missing: string[] = [];
         for (const d of docs) if (!open.has(d.file_name)) missing.push(`${d.file_name} has not been read`);
@@ -140,6 +147,6 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
     contents.push({ role: "user", parts: [...replies, ...attachments] });
   }
   if (!finished) throw new Error(`Stopped after ${steps} steps without finishing`);
-  return { facts: [...general.values(), ...(locations ?? []), ...(claims ?? [])], summary, steps, inTok, outTok };
+  return { facts: [...general.values(), ...(locations ?? []), ...(claims ?? [])], summary, steps, inTok, outTok, models: [...models] };
 }
 function base64(b: Uint8Array) { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }

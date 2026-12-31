@@ -2,7 +2,7 @@
 
 Submission intake and underwriting triage for Tarnfield Commercial Insurance, a fictional US insurer. Agents prepare each submission. A person makes every decision to quote, decline or refer.
 
-**Status:** in progress. The database, logbook and Reader agent are written. The Reader has not yet been scored on the samples. The Checker agent, Risk agent and screens come next.
+**Status:** in progress. The database, logbook and Reader agent work. The Checker agent, Risk agent and screens come next.
 
 ## How the Reader agent works
 
@@ -13,11 +13,21 @@ Submission intake and underwriting triage for Tarnfield Commercial Insurance, a 
 
 Every step is written to a logbook that refuses edits and deletes.
 
+## Reader results, 31 December 2026
+
+Model: `nvidia/nemotron-3.5-super-vl:free` through OpenRouter. Scored with `tools/score_reader.py`.
+
+- 7 of 8 submissions read. 304 of 304 expected facts matched the answer key.
+- S05 is **not yet read**. Its application is a scan, and both free image-reading models were unavailable.
+- One mistake was found and fixed: the first version saved a blank claim for S08, which has none.
+
+These are small, invented files, run once or twice each, and the fix was checked on the same files. Expect lower accuracy on real submissions.
+
 ## Folders
 
 | Folder | Contents |
 | --- | --- |
-| `supabase/functions/reader` | The Reader agent. `gemini.ts` is the only file tied to an AI provider |
+| `supabase/functions/reader` | The Reader agent. `openrouter.ts` and `gemini.ts` are the only files tied to an AI provider |
 | `supabase/functions/unpack-samples` | Unpacks the sample zip in file storage, leaving out the answer key |
 | `supabase/migrations` | Database tables |
 | `samples` | Eight invented submissions, stand-ins for client systems and the answer key |
@@ -31,4 +41,4 @@ Every step is written to a logbook that refuses edits and deletes.
 - The sanctions list and coast distances are made-up stand-ins.
 - Assistants need help choosing what to work on first. The brief does not say this.
 - Scanned documents have no text for code to check, so a person confirms facts read from them.
-- Google may use free-tier Gemini data to improve its products. That is acceptable for invented files only. Real submissions would need a paid tier.
+- Free AI services may keep or train on what they are sent, and can stop without notice. They are used here for invented files only. Real submissions would need a paid service with suitable data terms.

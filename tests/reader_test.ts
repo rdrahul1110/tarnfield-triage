@@ -22,12 +22,28 @@ Deno.test("agent loop: refuses early finish, flags an invented value", async () 
   const script = [
     [call("finish", { summary: "done" })],
     load("S01").map((d) => call("read_document", { file_name: d.file_name })),
-    [call("save_general_facts", { facts: [f("business_name","Maple & Rye Bakery Group LLC","Maple & Rye Bakery Group LLC"), f("total_insured_value","9900000","Total insured value $9,900,000"), f("owners","Helen Marsh, Tomas Okafor","Helen Marsh, Tomas Okafor"), f("description","Retail bakeries","Retail bakeries with on-site baking"), f("business_type","bakery","Retail bakeries"), f("start_date","2027-03-01","Requested start date 03/01/2027"), f("cover_wanted","Commercial property; General liability","Commercial property; General liability"), f("alcohol_sold","no","Is alcohol sold? No"), f("closing_time","6:00 pm","Latest closing time 6:00 pm"), f("broker_name","Priya Nolan","Priya Nolan"), f("broker_company","Lakeside Commercial Brokers","Lakeside Commercial Brokers")] }), call("save_locations", { locations: [{ document: "schedule_of_locations.xlsx", page: 1, confidence: 1, address: "118 Orchard St", city: "Lancaster", state: "PA", zip: "17602", insured_value: "2400000", year_built: "2004", construction: "Masonry", sprinklers: "Yes" }] }), call("save_claims", { claims: [] })],
+    [call("save_general_facts", { facts: [f("business_name","Maple & Rye Bakery Group LLC","Maple & Rye Bakery Group LLC"), f("total_insured_value","9900000","Total insured value $9,900,000"), f("owners","Helen Marsh, Tomas Okafor","Helen Marsh, Tomas Okafor"), f("description","Retail bakeries","Retail bakeries with on-site baking"), f("business_type","bakery","Retail bakeries"), f("start_date","2027-03-01","Requested start date 03/01/2027"), f("cover_wanted","Commercial property; General liability","Commercial property; General liability"), f("alcohol_sold","no","Is alcohol sold? No"), f("closing_time","6:00 pm","Latest closing time 6:00 pm"), f("broker_name","Priya Nolan","Priya Nolan"), f("broker_company","Lakeside Commercial Brokers","Lakeside Commercial Brokers")] }), call("save_locations", { locations: [{ document: "schedule_of_locations.xlsx", page: 1, confidence: 1, address: "118 Orchard St", city: "Lancaster", state: "PA", zip: "17602", insured_value: "2400000", year_built: "2004", construction: "Masonry", sprinklers: "Yes" }] }), call("save_claims", { claims: [{ document: "claims_history.pdf", page: 1, confidence: .9, date_of_loss: null, line: null, description: "No claims reported in this period.", paid: null, reserved: null, status: null }] })],
     [call("finish", { summary: "done" })],
   ];
   let i = 0;
   const r = await runReader(load("S01"), () => Promise.resolve({ content: { role: "model", parts: script[i++] }, inTok: 1, outTok: 1 }), (a) => { seen.push(a); return Promise.resolve(); });
   ok(seen.includes("finish_refused"), "early finish refused");
+  ok(!r.facts.some((x) => x.grp === "claim"), "a 'no claims' line is not saved as a claim");
   const bad = r.facts.filter((x) => x.needs_check).map((x) => x.field);
   ok(JSON.stringify(bad) === '["total_insured_value"]', "only the invented total is flagged: " + bad);
+});
+import { scanImages } from "../supabase/functions/reader/documents.ts";
+import { toMessages } from "../supabase/functions/reader/openrouter.ts";
+Deno.test("scan image is pulled out of the PDF, and messages keep their order", () => {
+  const im = scanImages(load("S05").find((d) => d.file_name === "application.pdf")!.bytes);
+  ok(im.length === 1 && im[0].bytes.length > 20000, "one page image"); Deno.writeFileSync("/tmp/scan.jpg", im[0].bytes);
+  const m = toMessages([{ role: "user", parts: [{ text: "hi" }] }, { raw: { role: "assistant", content: "", tool_calls: [] }, parts: [] }, { role: "user", parts: [{ functionResponse: { id: "1", name: "x", response: {} } }, { text: "Pages" }] }]);
+  ok(m.map((x) => x.role).join() === "system,user,assistant,tool,user", "order");
+});
+import { openrouter } from "../supabase/functions/reader/openrouter.ts";
+Deno.test("switches to the backup model when the first one breaks", async () => {
+  const used: string[] = []; const real = globalThis.fetch;
+  globalThis.fetch = ((_: unknown, o: RequestInit) => { const m = JSON.parse(String(o.body)).model; used.push(m); return Promise.resolve(m === "a" ? new Response('{"error":{"code":503,"message":"down"}}', { status: 503 }) : new Response(JSON.stringify({ model: m, choices: [{ message: { content: "", tool_calls: [] } }] }))); }) as typeof fetch;
+  try { const llm = openrouter("k", ["a", "b"]); await llm([]); await llm([]); } finally { globalThis.fetch = real; }
+  ok(used.join() === "a,b,b", "order was " + used);
 });

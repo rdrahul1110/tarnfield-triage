@@ -64,3 +64,16 @@ export function appearsIn(field: string, value: string, text: string): boolean {
   return squash(value).length > 0 && squash(text).includes(squash(value));
 }
 export const quoteFound = (quote: string, text: string) => squash(quote).length > 1 && squash(text).includes(squash(quote));
+
+// A scanned PDF is a wrapper around a photo. Pull the JPEG photos out so any image-reading model can use them.
+export function scanImages(b: Uint8Array): { mimeType: string; bytes: Uint8Array }[] {
+  const out: { mimeType: string; bytes: Uint8Array }[] = [];
+  for (let i = 0; i < b.length - 3; i++) {
+    if (b[i] !== 0xff || b[i + 1] !== 0xd8 || b[i + 2] !== 0xff) continue;
+    let end = i + 3;
+    while (end < b.length - 1 && !(b[end] === 0xff && b[end + 1] === 0xd9)) end++;
+    out.push({ mimeType: "image/jpeg", bytes: b.slice(i, end + 2) });
+    i = end + 1;
+  }
+  return out;
+}
