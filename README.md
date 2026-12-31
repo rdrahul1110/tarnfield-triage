@@ -15,11 +15,13 @@ Every step is written to a logbook that refuses edits and deletes.
 
 ## Reader results, 31 December 2026
 
-Model: `nvidia/nemotron-3.5-super-vl:free` through OpenRouter. Scored with `tools/score_reader.py`.
+Free models: `nvidia/nemotron-3.5-super-vl:free` through OpenRouter for documents with text, and `gemini-3.5-flash-lite` for submissions with a scan. Scored with `tools/score_reader.py`.
 
-- 7 of 8 submissions read. 304 of 304 expected facts matched the answer key.
-- S05 is **not yet read**. Its application is a scan, and both free image-reading models were unavailable.
+- All 8 submissions read. 378 of 380 expected facts matched the answer key.
+- Both misses are in S05 and are wording, not wrong facts: `18:00:00` for 6:00 pm, and an extra word in a claim description. They count as misses.
+- Every value read from the S05 scan is flagged for a person to confirm.
 - One mistake was found and fixed: the first version saved a blank claim for S08, which has none.
+- Known issue: Gemini also saves blanks for facts the covering note never mentions, so S05 has more flags than it needs.
 
 These are small, invented files, run once or twice each, and the fix was checked on the same files. Expect lower accuracy on real submissions.
 
