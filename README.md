@@ -2,7 +2,7 @@
 
 Submission intake and underwriting triage for Tarnfield Commercial Insurance, a fictional US insurer. Agents prepare each submission. A person makes every decision to quote, decline or refer.
 
-**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent is deployed and partly tested. The Risk agent and screens come next.
+**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent and screens come next.
 
 ## How the Reader agent works
 
@@ -21,7 +21,14 @@ No AI is used here, so the same facts always give the same answer. After each re
 
 The rules find the gaps. The Checker looks into each one, decides whether the broker or our own staff can settle it, and drafts one email. It also reads broker replies and turns an underwriter's rough question into a clear one. Code checks its work: every gap needs a finding with evidence, every number must come from the file, and internal wording is refused. It never runs on a possible sanctions match. A named person sends every email and confirms every change to a fact. This demo records emails as sent but does not send them.
 
-Tested so far: eight files behaved as written in `results/checker_expected.md`, and it read one broker reply. Still to test live: the "promised" state, the final answer, an underwriter question and reminders.
+Tested live on 1 January 2027, with made-up broker replies:
+
+- **First check:** eight files behaved as written in `results/checker_expected.md`.
+- **S06, a full conversation:** a half answer closed two questions and left the third open, because the broker promised to come back. A reminder was drafted after the wait and cancelled when she replied. Her answer of 60% moved the file from review to outside, but only after a person confirmed it.
+- **S02, building values:** both values were matched to the right buildings.
+- **Underwriter questions:** a rough note became a clear question, and a question the file already answered was not sent to the broker.
+
+Testing exposed faults that are now fixed: findings without evidence, answers refused because of their labels, asking again after a promise, and an answer of 60% saved as the wrong fact.
 
 Assumptions: a reminder is drafted after 2 working days of silence, with two at most. Underwriters may also ask the broker questions before deciding, which the brief does not say.
 
@@ -47,7 +54,7 @@ The same person designed the system and these test files, and all are invented, 
 
 - **Reader:** 396 of 396 expected facts matched the answer key across all 8 submissions, on the latest run of each. An earlier version scored 378 of 380, and its two misses were wording.
 - **Rules:** result, points and queue order matched the answer key on all 8, using the facts the Reader found.
-- **Tests:** 40 tests pass, including the edges of each limit.
+- **Tests:** 42 tests pass, including the edges of each limit.
 
 These are small, invented files, and the code was improved using the same files it is scored on. Expect lower accuracy on real submissions.
 

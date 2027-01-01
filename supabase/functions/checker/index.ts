@@ -119,6 +119,8 @@ async function work(id: string, business: string, latest: Any, job: Job, extra: 
       else { kind = "underwriter"; ready.push(await add({ topic: "Underwriter question", who: "broker", raised_by: ctx.person, question: a.question, finding: a.finding, document: a.document, quote: a.quote, status: "draft" })); }
     } else {
       kind = "follow_up";
+      // The broker has replied, so a reminder that is still a draft no longer makes sense.
+      must(await db.from("emails").update({ status: "discarded" }).eq("submission_id", id).eq("kind", "reminder").eq("status", "draft"));
       for (const a of out.reading!.answers) {
         const q = out.questions.find((x: Any) => x.ref === a.question)!;
         if (a.state === "promised") { must(await db.from("questions").update({ answer: a.answer, answer_quote: a.quote, reply_id: ctx.reply_id }).eq("id", q.id)); continue; } // Still open. The reminder rule takes over.

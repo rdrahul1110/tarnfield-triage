@@ -29,11 +29,21 @@ Deno.test("a reply: values must be in the broker's own words, and only open poin
   const t = told.join("|"); for (const w of ['alcohol_share="0.3"', 'closing_time="3 am"', "Q1 follow_up needs a question"]) ok(t.includes(w), `missing ${w}: ${t}`);
   ok(out.reading.answers[1].updates[0].value === "2 am" && out.email, "saved");
 });
-Deno.test("no follow-up email when everything is answered", async () => { const { out } = await play({ job: "reply", docs: [], open: [open[1]], reply: text }, [[call("save_reading", { answers: [{ question: "Q1", state: "answered", answer: "2 am", quote: "We close at 2 am" }] }), end]]); ok(out.email === null, "no email"); });
+Deno.test("no follow-up email when everything is answered", async () => { const { out } = await play({ job: "reply", docs: [], open: [open[1]], reply: text }, [[call("save_reading", { answers: [{ question: "Q1", state: "answered", answer: "2 am", quote: "We close at 2 am", updates: [{ grp: "general", item_no: 0, field: "closing_time", value: "2 am", quote: "We close at 2 am" }] }] }), end]]); ok(out.email === null, "no email"); });
 Deno.test("the email lists every question", () => { const e = compose("Beth Aldous", "Hello.", ["One?", "Two?"]); ok(e.startsWith("Hi Beth,") && e.includes("1. One?\n2. Two?"), e); ok(!compose(null, "Hello.", ["One?"]).includes("1."), "one question has no number"); });
 Deno.test("answers can come one at a time, labelled in different ways", async () => {
+  const topics = open.map((o) => ({ ...o, topic: "Topic " + o.id }));
   const one = (q: string) => call("save_reading", { answers: [{ question: q, state: "answered", answer: "x", quote: "We close at 2 am" }] });
-  for (const pair of [["Q1", "Q2"], ["1", "Q2 (Closing time)"], ["Alcohol share of sales", "When do you close?"]]) { const { out } = await play({ job: "reply", docs: [], open, reply: text }, [[one(pair[0])], [one(pair[1])], [end]]); ok(out.reading.answers.length === 2, pair.join()); }
+  for (const pair of [["Q1", "Q2"], ["1", "Q2 (Closing time)"], ["Topic a", "When do you close?"]]) { const { out } = await play({ job: "reply", docs: [], open: topics, reply: text }, [[one(pair[0])], [one(pair[1])], [end]]); ok(out.reading.answers.length === 2, pair.join()); }
 });
 Deno.test("a second greeting is removed", async () => { const { out } = await play({ gaps }, [[read], [finding(good)], [call("write_email", { subject: "s", opening: "Hello Ellen, thanks for this one." }), end]]); ok(out.email!.opening === "Thanks for this one.", out.email!.opening); });
 Deno.test("a promise to come back keeps the question open without nagging", async () => { const { out } = await play({ job: "reply", docs: [], open: [open[0]], reply: text }, [[call("save_reading", { answers: JSON.stringify([{ question: "Q1", state: "promised", answer: "Will check", quote: "Will check on the alcohol split" }]) }), end]]); ok(out.email === null && out.reading.answers[0].state === "promised", "no email"); });
+Deno.test("an answer must come with the fact it settles, and 60% becomes 0.6", async () => {
+  const say = "Alcohol is about 60% of sales.", a = (field: string, value: string) => call("save_reading", { answers: [{ question: "Q1", state: "answered", answer: "60%", quote: say, updates: [{ grp: "general", item_no: 0, field, value, quote: say }] }] });
+  const { out, told } = await play({ job: "reply", docs: [], open: [open[0]], reply: say }, [[a("alcohol_sold", "yes")], [a("alcohol_share", "60")], [end]]);
+  ok(told.join().includes("add an update for alcohol_share"), told.join()); ok(out.reading.answers[0].updates[0].value === "0.6", "share");
+});
+Deno.test("a yes without a figure is accepted after one nudge", async () => {
+  const yes = call("save_reading", { answers: [{ question: "Q1", state: "answered", answer: "Include it", quote: "Yes, please include Asheville" }] });
+  const { out, told } = await play({ job: "reply", docs: [], open: [{ id: "a", topic: "Total insured value", question: "Include Asheville?" }], reply: "Yes, please include Asheville." }, [[yes], [yes], [end]]); ok(told.length === 1 && out.reading.answers.length === 1, told.join());
+});

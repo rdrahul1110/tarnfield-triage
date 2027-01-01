@@ -3,7 +3,7 @@
 import { appearsIn, badFormat, kindOf, numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "checker-4";
+export const PROMPT_VERSION = "checker-5";
 const MAX_STEPS = 12;
 
 const STYLE = `Writing questions
@@ -80,6 +80,13 @@ const FIELDS: Record<string, string[]> = {
   location: ["address", "city", "state", "zip", "insured_value", "year_built", "construction", "sprinklers", "removed"], claim: ["date_of_loss", "description", "paid", "reserved", "status", "removed"],
 };
 
+// An answered question must come with the fact it settles, or the gap would stay open.
+const SETTLES: Record<string, string[]> = {
+  "Alcohol": ["alcohol_sold"], "Alcohol share of sales": ["alcohol_share"], "Closing time": ["closing_time"], "Cover start date": ["start_date"], "Cover wanted": ["cover_wanted"],
+  "Total insured value": ["total_insured_value", "removed", "insured_value"], "Building insured value": ["insured_value"], "Believable building values": ["insured_value"],
+  "Building year built": ["year_built"], "Building construction type": ["construction"], "Building sprinkler details": ["sprinklers"], "Building address": ["address"], "Owners": ["owners"], "Legal business name": ["business_name"],
+};
+
 export async function runChecker(inp: Input, llm: Llm, log: Log) {
   const open = new Map<string, ReadDoc>();
   const gaps = (inp.gaps ?? []).map((g, i) => ({ id: `G${i + 1}`, ...g })), questions = (inp.open ?? []).map((q, i) => ({ ref: `Q${i + 1}`, ...q }));
@@ -92,7 +99,7 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
   const gapRefs = gaps.map((g) => ({ ref: g.id, names: [g.item, g.detail] })), questionRefs = questions.map((q) => ({ ref: q.ref, names: [q.topic, q.question, q.id] }));
   // Some models send a list as text, or a single entry without a list.
   const asList = (v: Any): Any[] => { if (typeof v === "string") { try { v = JSON.parse(v); } catch { return []; } } return Array.isArray(v) ? v : v ? [v] : []; };
-  const kept = new Map<string, Any>();
+  const kept = new Map<string, Any>(), nudged = new Set<string>();
   let findings: Any[] | null = null, reading: Any = null, asked: Any = null, email: { subject: string; opening: string } | null = null, refused = 0;
   const source = () => [inp.facts, inp.reply ?? "", inp.rough ?? "", ...gaps.map((g) => g.detail), ...questions.map((q) => q.question), ...[...open.values()].map((d) => d.text)].join("\n");
   // Every number we send must come from the file, and nothing internal may leak out.
@@ -116,6 +123,7 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
     gaps.length ? `Gaps to look into:\n${gaps.map((g) => `${g.id} (${g.kind}) ${g.item}: ${g.detail}`).join("\n")}` : "",
     inp.asked?.length ? `Already asked, so do not ask again:\n${inp.asked.map((q) => `- ${q}`).join("\n")}` : "",
     questions.length ? `Open questions:\n${questions.map((q) => `${q.ref} (${q.topic}): ${q.question}`).join("\n")}` : "",
+    inp.reply ? `Fields you can update:\n${Object.entries(FIELDS).map(([g, f]) => `${g}: ${f.join(", ")}`).join("\n")}` : "",
     inp.reply ? `The broker's reply:\n"""\n${inp.reply}\n"""` : "", inp.rough ? `The underwriter typed: "${inp.rough}"` : ""].filter(Boolean).join("\n\n");
 
   const run = await runLoop(llm, first, async (name, a) => {
@@ -157,10 +165,14 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
           if (!FIELDS[u.grp]?.includes(u.field)) { bad.push(`${at} is not a known field for ${u.grp}`); continue; }
           if (u.grp === "general") u.item_no = 0; else if (!(u.item_no > 0)) { bad.push(`${at} needs the item number`); continue; }
           if (kindOf(u.field) === "number") u.value = String(u.value).replace(/[$,]/g, "");
+          if (u.field === "alcohol_share" && /^\d+(\.\d+)?%?$/.test(u.value) && (u.value.endsWith("%") || Number(u.value) > 1)) u.value = String(Number(u.value.replace("%", "")) / 100);
           const e = badFormat(u.field, u.value); if (e) bad.push(e);
           if (!quoteFound(u.quote ?? "", text)) bad.push(`${at}: the quote is not in the reply`);
           else if (!["alcohol_sold", "removed", "business_type", "description", "status"].includes(u.field) && !appearsIn(u.field, u.value, u.quote)) bad.push(`${at}="${u.value}" is not in the quoted words`);
         }
+        const need = SETTLES[questions.find((q) => q.ref === ref)!.topic];
+        // Asked once only. A plain "yes, include it" may hold no figure, and then a person corrects the fact by hand.
+        if (x.state === "answered" && need && !x.updates.some((u: Any) => need.includes(u.field)) && !nudged.has(ref)) { nudged.add(ref); bad.push(`${ref} is answered, so add an update for ${need.join(" or ")}. If the reply does not give that, save it again as it is`); }
         if (bad.length) problems.push(...bad); else kept.set(ref, x);
       }
       for (const p of asList(a.new_points)) {
