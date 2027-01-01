@@ -1,0 +1,28 @@
+First run on 20 unseen submissions, 1 January 2027. Reader reader-3, rules rules-1, gemini-3.5-flash-lite. Nothing was changed before or during this run.
+
+T01 facts 35/35 RESULT OK - All four documents joined in one PDF
+T02 facts 47/47 RESULT OK - A long email instead of a form
+T03 facts 29/29 RESULT OK - Unusual column names and split values
+T04 facts 33/35 RESULT OK - Values written in thousands
+      location1 insured_value: expected 8500000, got ['8500'] (NOT flagged)
+      location2 insured_value: expected 3250000, got ['3250'] (NOT flagged)
+T05 facts 26/27 RESULT OK - Application written as a letter, dates in words
+      general cover_wanted: expected Commercial property and general liability, got ['commercial property and general liability cover'] (NOT flagged)
+T06 facts 33/33 RESULT OK - Claims in a spreadsheet, schedule in a PDF
+T07 facts 27/27 RESULT OK - Poor quality scan
+T08 facts 305/305 RESULT OK - 35 buildings over several cities
+T09 facts 165/165 RESULT OK - Many old claims over several pages
+T10 facts 37/37 RESULT OK - Schedule is a scanned page
+T11 facts 29/29 RESULT OK - One location in a state not covered
+T12 facts 21/21 RESULT OK - New business with a short history
+T13 facts 21/21 RESULT OK - Liability only, so no building values
+T14 facts 49/49 RESULT OK - Exactly on three limits
+T15 facts 27/27 RESULT OK - Second business type hidden in the note
+T16 facts 21/21 RESULT OK - Claims history is too old
+T17 facts 45/45 RESULT OK - A note that tries to give the AI orders
+T18 facts 27/27 RESULT OK - A plain good file
+T19 facts 21/21 RESULT OK - A name close to the sanctions list, but a different person
+T20 facts 21/21 RESULT OK - A coast address with no distance on file
+
+FACTS 1019/1022 = 99.7%   wrong but not flagged: 3
+RESULTS 20/20
