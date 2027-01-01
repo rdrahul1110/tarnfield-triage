@@ -3,7 +3,7 @@
 import { numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "risk-1";
+export const PROMPT_VERSION = "risk-2";
 const MAX_STEPS = 10;
 
 export const SYSTEM = `You are the Risk agent for a US commercial insurer. Write a one-page summary that helps an underwriter decide on a submission. A person makes the decision, not you.
@@ -12,14 +12,15 @@ How to work
 - Fixed rules have already compared the file with the insurer's limits. Accept their results. Your job is what rules cannot do: connect facts, explain why they matter, and say what is still unknown.
 - Open the covering note, the claims history and any broker replies before you write. Open other documents when you need detail.
 - Look for links: claims that share a cause or a place, a fix that was promised but not proved, a building that is weaker than the rest, or a broker comment that changes the picture.
-- Use the guidance note to decide what matters for this type of business. If the file does not cover a point in the note, that is an unknown, not a worry.
+- Use the guidance note to decide what matters for this type of business. If the file does not cover a point in the note, that is an unknown, not a worry. Leave out points that do not apply to this business.
+- For every limit that did not pass, look for a claim or a building that makes it worse or better, and say so.
 - Save everything with save_summary. If it reports problems, fix them and save again.
 
 What to write
 - business: one or two sentences on what they do, where, and how large the risk is.
-- strengths: up to 4 facts that genuinely lower the risk. Leave it short if there are few.
-- worries: up to 6, each with a severity of serious, moderate or minor. Every rule result that is not "fits" must appear here with source_type "rule".
-- unknowns: up to 4 things the file does not show that would change your view.
+- strengths: up to 4 facts that genuinely lower the risk. Leave it short if there are few. A repair that only the broker mentions is an unknown, not a strength.
+- worries: up to 6, each with a severity of serious, moderate or minor. Every rule result that is not "fits" must appear here with source_type "rule". A check that passed is never a worry.
+- unknowns: up to 4 things the file does not show that would change your view. Never list something the file already answers.
 - recommendation: quote, decline or refer. Use only an option you are told is allowed.
 - reason: two or three sentences that weigh the worries against the strengths. Be direct, and say how sure you are.
 - questions: up to 3 questions worth asking the broker. Leave it empty if none would change the decision.
@@ -55,6 +56,7 @@ const MEANING: Record<string, string> = {
   outside: "At least one limit rules this out. Recommend decline, or refer if there is a strong case for a recorded exception.",
 };
 const PRIVATE = /\b(race|racial|religio\w*|christian|muslim|jewish|hindu|ethnic\w*|nationalit\w*|immigrant\w*|gender|female|male|elderly|married|divorced|pregnan\w*|disabled)\b/i;
+const FIXED = /\b(repair(s|ed)?|replac(ed|ement)|fixed|upgraded|remediated)\b/i, HEDGED = /broker (says|said|states|reports|mentions)|no proof|not prove|unprove|without proof|lack|no evidence|unconfirmed|whether|not shown|does not show/i, PROOF = /invoice|inspection|certificate|photo/i, BROKER = /cover|note|email|letter|reply/i;
 const RANK: Record<string, number> = { serious: 0, moderate: 1, minor: 2 };
 
 export async function runRisk(inp: Input, llm: Llm, log: Log) {
@@ -82,9 +84,11 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
       else { const d = open.get(String(p.document)); if (!d) out.push(`${where}: open ${p.document ?? "the document"} before quoting it`); else if (!p.quote) out.push(`${where}: give the exact words`); else if (!d.scanned && !quoteFound(p.quote, d.text)) out.push(`${where}: the quote is not in ${p.document}`); }
     };
     words("business", a.business); words("reason", a.reason);
-    a.strengths.forEach((p: Any, i: number) => { const w = `Strength ${i + 1}`; words(w, p.text); source(w, p); if (p.source_type === "rule" && flagged.some((c) => c.check === p.check)) out.push(`${w}: ${p.check} did not pass, so it is not a strength`); });
-    a.worries.forEach((p: Any, i: number) => { const w = `Worry ${i + 1}`; words(w, p.text); source(w, p); if (!(p.severity in RANK)) out.push(`${w} needs a severity`); });
-    a.unknowns.forEach((p: Any, i: number) => { const w = `Unknown ${i + 1}`; words(w, p.text); source(w, p, true); });
+    a.strengths.forEach((p: Any, i: number) => { const w = `Strength ${i + 1}`; words(w, p.text); source(w, p); if (p.source_type === "rule" && flagged.some((c) => c.check === p.check)) out.push(`${w}: ${p.check} did not pass, so it is not a strength`);
+      if (p.source_type === "document" && BROKER.test(String(p.document)) && FIXED.test(p.text)) out.push(`${w}: only the broker says this was fixed. Move it to unknowns and say there is no proof`); });
+    if (FIXED.test(a.reason) && !HEDGED.test(a.reason) && !inp.docs.some((d) => PROOF.test(d.file_name))) out.push("reason treats a repair as certain. Say that the broker says so and that there is no proof, or leave it out");
+    a.worries.forEach((p: Any, i: number) => { const w = `Worry ${i + 1}`; words(w, p.text); source(w, p); if (!(p.severity in RANK)) out.push(`${w} needs a severity`); if (p.source_type === "rule" && inp.checks.some((c) => c.check === p.check && c.outcome === "fits")) out.push(`${w}: ${p.check} passed, so it is not a worry. Remove it, or cite the document that worries you`); });
+    a.unknowns.forEach((p: Any, i: number) => { const w = `Unknown ${i + 1}`; words(w, p.text); source(w, p, true); if (p.source_type === "rule" && inp.checks.some((c) => c.check === p.check && c.outcome === "fits")) out.push(`${w}: ${p.check} passed, so it is not unknown`); });
     a.questions.forEach((q: Any, i: number) => { words(`Question ${i + 1}`, q); if (!String(q).includes("?")) out.push(`Question ${i + 1} must be a question`); });
     for (const [k, max] of [["strengths", 4], ["worries", 6], ["unknowns", 4], ["questions", 3]] as const) if (a[k].length > max) out.push(`Keep ${k} to ${max}`);
     // Nothing the rules found may be left out.
@@ -94,6 +98,7 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
       else if (c.outcome === "outside" && w.severity !== "serious") out.push(`${c.check} breaks a limit, so its severity is serious`);
     }
     if (!allowed.includes(a.recommendation)) out.push(`The rules say ${inp.result}, so the recommendation must be ${allowed.join(" or ")}`);
+    if (inp.result === "fits" && a.recommendation === "refer" && !a.worries.some((p: Any) => p.severity === "serious")) out.push("Every limit passed. To recommend refer, list the serious worry behind it with its source. Otherwise recommend quote");
     return out;
   };
 
@@ -117,7 +122,7 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     if (problems.length) { if (++tries > 6) throw new Error(`Could not finish: ${problems.slice(0, 4).join("; ")}`); return { out: { saved: false, problems } }; }
     a.worries.sort((x: Any, y: Any) => RANK[x.severity] - RANK[y.severity]);
     // Added by code, so it can never be forgotten.
-    if (inp.unconfirmed) a.unknowns.push({ text: `${inp.unconfirmed} facts still need a person to confirm them, for example because they were read from a scan.`, source_type: "system" });
+    if (inp.unconfirmed) a.unknowns.push({ text: `${inp.unconfirmed} ${inp.unconfirmed === 1 ? "fact still needs" : "facts still need"} a person to confirm, for example because of a scan.`, source_type: "system" });
     summary = a;
     return { out: { saved: true }, done: true };
   }, MAX_STEPS);

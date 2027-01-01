@@ -22,3 +22,9 @@ Deno.test("risk: a broken limit is always serious, and unconfirmed facts are alw
   ok(t.includes("severity is serious"), t); ok(out.summary.unknowns.at(-1).text.startsWith("12 facts"), "unconfirmed");
 });
 Deno.test("risk: never runs on a stopped or unfinished file", async () => { for (const r of ["stopped", "no_result"]) { let failed = false; try { await play({ result: r }, [good()]); } catch { failed = true; } ok(failed, r); } });
+Deno.test("risk: a passed check is not a worry, and a repair needs proof", async () => {
+  const fits = { result: "fits", checks: [{ ...coast, outcome: "fits" }, state] }, doc = good().worries[0], g = good({ worries: [doc], recommendation: "quote", reason: "The claims are small." });
+  const { out, t } = await play(fits, [{ ...g, worries: good().worries }, { ...g, recommendation: "refer" }, { ...g, reason: "The roof was repaired." }, { ...g, strengths: [{ text: "The broker says the roof was replaced.", source_type: "document", document: "covering_note.pdf", quote: "roof" }] }, g]);
+  for (const m of ["Coast passed", "list the serious worry", "repair as certain", "only the broker says"]) ok(t.includes(m), `missing: ${m} in ${t}`);
+  ok(out.summary.recommendation === "quote", "saved");
+});
