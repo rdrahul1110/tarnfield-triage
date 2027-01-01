@@ -105,7 +105,7 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
   // Every number we send must come from the file, and nothing internal may leak out.
   const wording = (label: string, text: string): string[] => {
     const out: string[] = [], known = numbersIn(source()), leak = text.match(INTERNAL);
-    const odd = [...numbersIn(text)].filter((n) => n > 9 && !known.has(n));
+    const odd = [...numbersIn(text)].filter((n) => (n > 9 || !Number.isInteger(n)) && !known.has(n));
     if (odd.length) out.push(`${label} uses ${odd.join(", ")}, which is not in the file`);
     if (leak) out.push(`${label} says "${leak[0]}", which is internal wording. Say it another way`);
     return out;

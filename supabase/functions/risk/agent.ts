@@ -3,7 +3,7 @@
 import { numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "risk-2";
+export const PROMPT_VERSION = "risk-3";
 const MAX_STEPS = 10;
 
 export const SYSTEM = `You are the Risk agent for a US commercial insurer. Write a one-page summary that helps an underwriter decide on a submission. A person makes the decision, not you.
@@ -12,7 +12,7 @@ How to work
 - Fixed rules have already compared the file with the insurer's limits. Accept their results. Your job is what rules cannot do: connect facts, explain why they matter, and say what is still unknown.
 - Open the covering note, the claims history and any broker replies before you write. Open other documents when you need detail.
 - Look for links: claims that share a cause or a place, a fix that was promised but not proved, a building that is weaker than the rest, or a broker comment that changes the picture.
-- Use the guidance note to decide what matters for this type of business. If the file does not cover a point in the note, that is an unknown, not a worry. Leave out points that do not apply to this business.
+- Use the guidance note to decide what matters for this type of business. If the file does not cover a point in the note, that is an unknown, not a worry. Leave out points that do not apply, such as why an insurer is not renewing when the file never says that.
 - For every limit that did not pass, look for a claim or a building that makes it worse or better, and say so.
 - Save everything with save_summary. If it reports problems, fix them and save again.
 
@@ -22,11 +22,11 @@ What to write
 - worries: up to 6, each with a severity of serious, moderate or minor. Every rule result that is not "fits" must appear here with source_type "rule". A check that passed is never a worry.
 - unknowns: up to 4 things the file does not show that would change your view. Never list something the file already answers.
 - recommendation: quote, decline or refer. Use only an option you are told is allowed.
-- reason: two or three sentences that weigh the worries against the strengths. Be direct, and say how sure you are.
+- reason: two or three sentences that weigh the worries against the strengths. Be direct, and say how sure you are. Weigh only points you listed above.
 - questions: up to 3 questions worth asking the broker. Leave it empty if none would change the decision.
 
 Sources
-- Every strength, worry and unknown needs a source. For "document", give the file name and the exact words. For "rule", give the name of the check. "guidance" is allowed only for unknowns.
+- Every strength, worry and unknown needs a source. For "document", give the file name and the exact words. For "rule", give the name of the check, and say only what that check says. Anything else, such as a claim or how a building is built, comes from a document. "guidance" is allowed only for unknowns.
 - Something the broker says is a claim, not a fact. Write "the broker says" when nothing in the file proves it.
 - Use only numbers that appear in the file, and only what is in the file. Never use general knowledge about a place, company or person.
 - Never mention or hint at anyone's race, religion, nationality, sex, age, health or family status.
@@ -57,6 +57,8 @@ const MEANING: Record<string, string> = {
 };
 const PRIVATE = /\b(race|racial|religio\w*|christian|muslim|jewish|hindu|ethnic\w*|nationalit\w*|immigrant\w*|gender|female|male|elderly|married|divorced|pregnan\w*|disabled)\b/i;
 const FIXED = /\b(repair(s|ed)?|replac(ed|ement)|fixed|upgraded|remediated)\b/i, HEDGED = /broker (says|said|states|reports|mentions)|no proof|not prove|unprove|without proof|lack|no evidence|unconfirmed|whether|not shown|does not show/i, PROOF = /invoice|inspection|certificate|photo/i, BROKER = /cover|note|email|letter|reply/i;
+// Small whole numbers are ordinary counting. Percentages are stored as fractions, so they are checked too.
+const counts = (n: number) => n > 9 || !Number.isInteger(n);
 const RANK: Record<string, number> = { serious: 0, moderate: 1, minor: 2 };
 
 export async function runRisk(inp: Input, llm: Llm, log: Log) {
@@ -72,18 +74,19 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     for (const k of ["strengths", "worries", "unknowns", "questions"]) a[k] = asList(a[k]);
     const known = numbersIn([inp.facts, inp.guidance, ...inp.checks.map((c) => c.reason), ...inp.gaps.map((g) => g.detail), ...[...open.values()].map((d) => d.text)].join("\n"));
     const words = (where: string, text: unknown) => {
-      const s = String(text ?? "").trim(), odd = [...numbersIn(s)].filter((n) => n > 9 && !known.has(n)), bad = s.match(PRIVATE);
+      const s = String(text ?? "").trim(), odd = [...numbersIn(s)].filter((n) => counts(n) && !known.has(n)), bad = s.match(PRIVATE);
       if (!s) out.push(`${where} is empty`);
       if (s.length > 420) out.push(`${where} is too long. Keep it under 60 words`);
       if (odd.length) out.push(`${where} uses ${odd.join(", ")}, which is not in the file`);
       if (bad) out.push(`${where} mentions "${bad[0]}". Leave out personal traits`);
     };
     const source = (where: string, p: Any, guidance = false) => {
-      if (p.source_type === "rule") { const c = inp.checks.find((x) => x.check.toLowerCase() === String(p.check ?? "").toLowerCase()); if (!c) out.push(`${where}: name one of these checks: ${inp.checks.map((x) => x.check).join(", ")}`); else p.check = c.check; }
+      if (p.source_type === "rule") { const c = inp.checks.find((x) => x.check.toLowerCase() === String(p.check ?? "").toLowerCase()); if (!c) out.push(`${where}: name one of these checks: ${inp.checks.map((x) => x.check).join(", ")}`); else { p.check = c.check; const ok = numbersIn(c.reason), extra = [...numbersIn(String(p.text))].filter((n) => counts(n) && !ok.has(n)); if (extra.length || /masonry|steel|wood|sprinkler/i.test(String(p.text))) out.push(`${where}: the ${c.check} check does not say that. Cite the document that does`); } }
       else if (p.source_type === "guidance") { if (!guidance) out.push(`${where}: guidance alone is not evidence. Cite the file`); }
       else { const d = open.get(String(p.document)); if (!d) out.push(`${where}: open ${p.document ?? "the document"} before quoting it`); else if (!p.quote) out.push(`${where}: give the exact words`); else if (!d.scanned && !quoteFound(p.quote, d.text)) out.push(`${where}: the quote is not in ${p.document}`); }
     };
     words("business", a.business); words("reason", a.reason);
+    if (flagged.length && /\b(all|every)\b[^.]*\b(rules?|checks?|limits?)\b[^.]*\b(pass|fit|met|clear)/i.test(a.reason)) out.push(`reason says every check passed, but these did not: ${flagged.map((c) => c.check).join(", ")}`);
     a.strengths.forEach((p: Any, i: number) => { const w = `Strength ${i + 1}`; words(w, p.text); source(w, p); if (p.source_type === "rule" && flagged.some((c) => c.check === p.check)) out.push(`${w}: ${p.check} did not pass, so it is not a strength`);
       if (p.source_type === "document" && BROKER.test(String(p.document)) && FIXED.test(p.text)) out.push(`${w}: only the broker says this was fixed. Move it to unknowns and say there is no proof`); });
     if (FIXED.test(a.reason) && !HEDGED.test(a.reason) && !inp.docs.some((d) => PROOF.test(d.file_name))) out.push("reason treats a repair as certain. Say that the broker says so and that there is no proof, or leave it out");
