@@ -39,9 +39,11 @@ Deno.serve(async (req) => {
       if (!text) return reply({ error: "The reply is empty" }, 400);
       const open = must(await db.from("questions").select("id, question, topic").eq("submission_id", id).eq("status", "sent").eq("who", "broker").order("created_at"))!;
       if (!open.length) return reply({ error: "No questions are waiting for the broker" }, 409);
-      const n = (must(await db.from("broker_replies").select("id").eq("submission_id", id))!).length + 1;
-      const r = must(await db.from("broker_replies").insert({ submission_id: id, number: n, body: text, added_by: person }).select("id").single())!;
-      await note(id, "person", person, "broker_reply_added", { reply_id: r.id, number: n });
+      // Sending the same reply again retries it, instead of saving it twice.
+      const earlier = must(await db.from("broker_replies").select("id, number, body").eq("submission_id", id).order("number", { ascending: false }))!;
+      const again = earlier[0]?.body === text ? earlier[0] : null, n = again?.number ?? (earlier[0]?.number ?? 0) + 1;
+      const r = again ?? must(await db.from("broker_replies").insert({ submission_id: id, number: n, body: text, added_by: person }).select("id").single())!;
+      await note(id, "person", person, again ? "broker_reply_retried" : "broker_reply_added", { reply_id: r.id, number: n });
       return await start(id, sub.business_name, latest, "reply", { reply: text, open }, { reply_id: r.id, number: n });
     }
     if (b.action === "send") {
@@ -119,6 +121,7 @@ async function work(id: string, business: string, latest: Any, job: Job, extra: 
       kind = "follow_up";
       for (const a of out.reading!.answers) {
         const q = out.questions.find((x: Any) => x.ref === a.question)!;
+        if (a.state === "promised") { must(await db.from("questions").update({ answer: a.answer, answer_quote: a.quote, reply_id: ctx.reply_id }).eq("id", q.id)); continue; } // Still open. The reminder rule takes over.
         if (a.state !== "not_answered") must(await db.from("questions").update({ answer: a.answer, answer_quote: a.quote, reply_id: ctx.reply_id, status: "answered" }).eq("id", q.id));
         if (a.updates?.length) must(await db.from("fact_updates").insert(a.updates.map((u: Any) => ({ submission_id: id, reply_id: ctx.reply_id, question_id: q.id, grp: u.grp, item_no: u.item_no, field: u.field, value: u.value, quote: u.quote, source: `broker_reply_${ctx.number}.txt`, status: "proposed" }))));
         if (a.state !== "answered") {

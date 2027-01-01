@@ -2,7 +2,7 @@
 
 Submission intake and underwriting triage for Tarnfield Commercial Insurance, a fictional US insurer. Agents prepare each submission. A person makes every decision to quote, decline or refer.
 
-**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent, Risk agent and screens come next.
+**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent is deployed and partly tested. The Risk agent and screens come next.
 
 ## How the Reader agent works
 
@@ -16,6 +16,18 @@ Every step is written to a logbook that refuses edits and deletes.
 ## How the fixed rules work
 
 No AI is used here, so the same facts always give the same answer. After each read, the rules check sanctions, look for missing or conflicting facts, compare the file with the limits, and work out queue points. The worst result wins, a missing value never counts as fine, and anything the limits do not cover goes to a person. The rules only recommend. Each answer is saved with its reasons and the version of the limits used, and saved answers cannot be edited.
+
+## How the Checker agent works
+
+The rules find the gaps. The Checker looks into each one, decides whether the broker or our own staff can settle it, and drafts one email. It also reads broker replies and turns an underwriter's rough question into a clear one. Code checks its work: every gap needs a finding with evidence, every number must come from the file, and internal wording is refused. It never runs on a possible sanctions match. A named person sends every email and confirms every change to a fact. This demo records emails as sent but does not send them.
+
+Tested so far: eight files behaved as written in `results/checker_expected.md`, and it read one broker reply. Still to test live: the "promised" state, the final answer, an underwriter question and reminders.
+
+Assumptions: a reminder is drafted after 2 working days of silence, with two at most. Underwriters may also ask the broker questions before deciding, which the brief does not say.
+
+## Correction, 1 January 2027
+
+T20 has no coast distance on file. The guide says to treat that as missing, but both the rules and the answer key called the file complete. Both were fixed after the unseen test, so T20's original 'correct' result was wrong by our own guide.
 
 ## Unseen test, 1 January 2027
 
@@ -35,7 +47,7 @@ The same person designed the system and these test files, and all are invented, 
 
 - **Reader:** 396 of 396 expected facts matched the answer key across all 8 submissions, on the latest run of each. An earlier version scored 378 of 380, and its two misses were wording.
 - **Rules:** result, points and queue order matched the answer key on all 8, using the facts the Reader found.
-- **Tests:** 30 tests pass, including the edges of each limit.
+- **Tests:** 40 tests pass, including the edges of each limit.
 
 These are small, invented files, and the code was improved using the same files it is scored on. Expect lower accuracy on real submissions.
 
@@ -45,7 +57,9 @@ Models: `gemini-3.5-flash-lite` is the main model. `nvidia/nemotron-3.5-super-vl
 
 | Folder | Contents |
 | --- | --- |
-| `supabase/functions/reader` | The Reader agent. `openrouter.ts` and `gemini.ts` are the only files tied to an AI provider |
+| `supabase/functions/reader` | The Reader agent |
+| `supabase/functions/checker` | The Checker agent and the actions people take on its work |
+| `supabase/functions/_shared` | Code the agents share. `setup.ts` is the only file that touches keys |
 | `supabase/functions/rules` | The fixed rules. `engine.ts` holds every check |
 | `supabase/functions/unpack-samples` | Unpacks the sample zip in file storage, leaving out the answer key |
 | `supabase/migrations` | Database tables |

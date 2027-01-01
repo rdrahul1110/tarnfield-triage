@@ -3,12 +3,13 @@
 import { appearsIn, badFormat, kindOf, numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "checker-1";
+export const PROMPT_VERSION = "checker-4";
 const MAX_STEPS = 12;
 
 const STYLE = `Writing questions
 - Short, friendly and plain, as one busy professional to another. One question per point, ending in a question mark.
 - Name the business, place, date or amount, so the broker can answer without opening the file again.
+- When documents disagree, say in the question what each one shows, in a neutral way.
 - Say what you saw, never that the broker made a mistake.
 - Do not mention limits, scores, results, internal rules, or that a computer was involved. Do not promise or hint at cover.
 - Use only numbers that appear in the file.
@@ -27,7 +28,8 @@ export const JOBS = {
 - who = "broker" when only the broker or client knows the answer.
 - who = "assistant" when Tarnfield's own staff can settle it, such as an internal lookup or checking how a schedule is laid out.
 - who = "nobody" only when a document already answers it in plain words. Give that quote.
-- finding: one or two sentences for the assistant on what you saw and the likely cause. Say "likely" when you are not sure.
+- finding: one or two sentences for the assistant on what you saw and the likely cause. Say "likely" when you are not sure. Use only what is in the file, never your own general knowledge.
+- Give the document and the exact words that show the problem. For a blank or missing value, quote the nearest words, such as the address.
 - question: for "broker", the question to send. For "assistant", the action to take.
 - If two gaps would be settled by one answer, still save both, but do not ask the same thing twice: put the full question on one and a shorter related question on the other.
 - After saving findings, call write_email if any question is for the broker. Then call finish.
@@ -38,16 +40,17 @@ ${STYLE}`,
   reply: {
     system: `You are the Checker agent for a US commercial insurer. A broker has replied to our questions. Compare the reply with each open question.
 
-- state = "answered" only if the reply settles the whole question. "partly" if some of it is still open. "not_answered" if it is not addressed or is vague, such as "will check".
+- state = "answered" only if the reply settles the whole question. "partly" if some of it is still open. "promised" if they say they will find out and come back, such as "will check". "not_answered" if it is not addressed or is vague.
 - answer: what the broker said, in one short sentence. quote: their exact words.
 - updates: facts the reply settles, using the field names and item numbers you are given. Only what the broker states. Never work out a missing value. To leave a building out, use field "removed" with value "yes".
 - Formats: dates YYYY-MM-DD, money and shares as plain numbers such as 2400000 or 0.18, alcohol_sold yes or no, closing_time such as 2 am.
 - follow_up: for "partly" and "not_answered", a question that asks only for what is still missing.
 - new_points: anything in the reply that changes the picture and that nobody asked about, with a suggested question if one is needed. Leave it empty if there is nothing. An underwriter decides whether to use these.
+- For "promised", do not ask again. We wait for them.
 - Call write_email only if there is a follow-up question. Open by thanking them for what they sent. Then call finish.
 
 ${STYLE}`,
-    tools: [{ functionDeclarations: [READ, { name: "save_reading", description: "Save your reading of the reply, one entry per open question.", parameters: { type: "OBJECT", properties: { answers: { type: "ARRAY", items: { type: "OBJECT", properties: { question: { type: "STRING", description: "Q1, Q2 and so on" }, state: { type: "STRING", enum: ["answered", "partly", "not_answered"] }, answer: str(), quote: str("Exact words in the reply"), updates: UPDATES, follow_up: str() }, required: ["question", "state"] } }, new_points: { type: "ARRAY", items: { type: "OBJECT", properties: { point: { type: "STRING" }, quote: { type: "STRING" }, suggested_question: str() }, required: ["point", "quote"] } } }, required: ["answers"] } }, EMAIL, FINISH] }],
+    tools: [{ functionDeclarations: [READ, { name: "save_reading", description: "Save your reading of the reply, one entry per open question.", parameters: { type: "OBJECT", properties: { answers: { type: "ARRAY", items: { type: "OBJECT", properties: { question: { type: "STRING", description: "Q1, Q2 and so on" }, state: { type: "STRING", enum: ["answered", "partly", "promised", "not_answered"] }, answer: str(), quote: str("Exact words in the reply"), updates: UPDATES, follow_up: str() }, required: ["question", "state"] } }, new_points: { type: "ARRAY", items: { type: "OBJECT", properties: { point: { type: "STRING" }, quote: { type: "STRING" }, suggested_question: str() }, required: ["point", "quote"] } } }, required: ["answers"] } }, EMAIL, FINISH] }],
   },
   ask: {
     system: `You are the Checker agent for a US commercial insurer. An underwriter has typed a rough question for a broker. Turn it into a clear one.
@@ -80,6 +83,16 @@ const FIELDS: Record<string, string[]> = {
 export async function runChecker(inp: Input, llm: Llm, log: Log) {
   const open = new Map<string, ReadDoc>();
   const gaps = (inp.gaps ?? []).map((g, i) => ({ id: `G${i + 1}`, ...g })), questions = (inp.open ?? []).map((q, i) => ({ ref: `Q${i + 1}`, ...q }));
+  // Entries can arrive together or one at a time, and labelled as "Q1", "1", the topic or the question itself.
+  const plain = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const label = (given: unknown, list: { ref: string; names: string[] }[]): string | null => {
+    const s = String(given ?? ""), n = s.match(/^\W*[QG]?\s*(\d+)\b/i)?.[1];
+    return list.find((x) => n && x.ref.slice(1) === n)?.ref ?? list.find((x) => x.names.some((y) => plain(y) === plain(s)))?.ref ?? null;
+  };
+  const gapRefs = gaps.map((g) => ({ ref: g.id, names: [g.item, g.detail] })), questionRefs = questions.map((q) => ({ ref: q.ref, names: [q.topic, q.question, q.id] }));
+  // Some models send a list as text, or a single entry without a list.
+  const asList = (v: Any): Any[] => { if (typeof v === "string") { try { v = JSON.parse(v); } catch { return []; } } return Array.isArray(v) ? v : v ? [v] : []; };
+  const kept = new Map<string, Any>();
   let findings: Any[] | null = null, reading: Any = null, asked: Any = null, email: { subject: string; opening: string } | null = null, refused = 0;
   const source = () => [inp.facts, inp.reply ?? "", inp.rough ?? "", ...gaps.map((g) => g.detail), ...questions.map((q) => q.question), ...[...open.values()].map((d) => d.text)].join("\n");
   // Every number we send must come from the file, and nothing internal may leak out.
@@ -97,7 +110,7 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
     if (!d) return [`${label}: open ${doc ?? "the document"} before quoting it`];
     return d.scanned || quoteFound(String(quote), d.text) ? [] : [`${label}: the quote is not in ${doc}`];
   };
-  const needsEmail = () => inp.job === "gaps" ? !!findings?.some((f) => f.who === "broker") : inp.job === "reply" ? !!reading?.answers.some((a: Any) => a.state !== "answered") : !!asked && !asked.already_answered;
+  const needsEmail = () => inp.job === "gaps" ? !!findings?.some((f) => f.who === "broker") : inp.job === "reply" ? !!reading?.answers.some((a: Any) => ["partly", "not_answered"].includes(a.state)) : !!asked && !asked.already_answered;
 
   const first = [`Business: ${inp.business}`, `Documents: ${inp.docs.map((d) => d.file_name).join(", ")}`, `Facts already read from the file:\n${inp.facts}`,
     gaps.length ? `Gaps to look into:\n${gaps.map((g) => `${g.id} (${g.kind}) ${g.item}: ${g.detail}`).join("\n")}` : "",
@@ -116,34 +129,48 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
     }
     let problems: string[] = [];
     if (name === "save_findings") {
-      const list: Any[] = a.findings ?? [];
-      for (const g of gaps) if (list.filter((f) => f.gap === g.id).length !== 1) problems.push(`${g.id} needs exactly one finding`);
-      for (const f of list) {
-        if (!gaps.some((g) => g.id === f.gap)) { problems.push(`${f.gap} is not a gap`); continue; }
-        if (f.who === "broker") problems.push(...isQuestion(f.gap, f.question));
-        if (f.who === "assistant" && !f.question) problems.push(`${f.gap} needs the action to take`);
-        if (f.who === "nobody" && !f.quote) problems.push(`${f.gap}: give the quote that answers it, or choose who should`);
-        problems.push(...quoted(f.gap, f.document, f.quote));
+      for (const f of asList(a.findings)) {
+        const ref = label(f.gap, gapRefs), bad: string[] = [];
+        if (!ref) { problems.push(`"${f.gap}" is not a gap. Use ${gaps.map((g) => g.id).join(", ")}`); continue; }
+        f.gap = ref;
+        if (f.who === "broker") bad.push(...isQuestion(ref, f.question));
+        if (f.who === "assistant" && !f.question) bad.push(`${ref} needs the action to take`);
+        if (f.who === "nobody" && !f.quote) bad.push(`${ref}: give the quote that answers it, or choose who should`);
+        if (!f.quote && !open.get(String(f.document))?.scanned) bad.push(`${ref}: give a document and the exact words that show this`);
+        bad.push(...quoted(ref, f.document, f.quote));
+        if (bad.length) problems.push(...bad); else kept.set(ref, f);
       }
-      if (!problems.length) findings = list;
+      const left = gaps.filter((g) => !kept.has(g.id)).map((g) => g.id);
+      if (left.length && !problems.length) problems.push(`Saved. Still needed: ${left.join(", ")}`);
+      if (!left.length) findings = gaps.map((g) => kept.get(g.id));
     } else if (name === "save_reading") {
-      const text = inp.reply!, list: Any[] = a.answers ?? [];
-      for (const q of questions) if (list.filter((x) => x.question === q.ref).length !== 1) problems.push(`${q.ref} needs exactly one entry`);
-      for (const x of list) {
-        if (x.state !== "not_answered") { if (!x.quote) problems.push(`${x.question}: give the broker's exact words`); else if (!quoteFound(x.quote, text)) problems.push(`${x.question}: the quote is not in the reply`); }
-        if (x.state !== "answered") problems.push(...isQuestion(`${x.question} follow_up`, x.follow_up));
-        for (const u of x.updates ?? []) {
-          const at = `${x.question} ${u.field}`;
-          if (!FIELDS[u.grp]?.includes(u.field)) { problems.push(`${at} is not a known field for ${u.grp}`); continue; }
-          if (u.grp === "general") u.item_no = 0; else if (!(u.item_no > 0)) { problems.push(`${at} needs the item number`); continue; }
+      const text = inp.reply!;
+      for (const x of asList(a.answers)) {
+        const ref = label(x.question, questionRefs), bad: string[] = [];
+        if (!ref) { problems.push(`"${x.question}" is not an open question. Use ${questions.map((q) => q.ref).join(", ")}`); continue; }
+        x.question = ref;
+        if (x.state !== "not_answered") { if (!x.quote) bad.push(`${ref}: give the broker's exact words`); else if (!quoteFound(x.quote, text)) bad.push(`${ref}: the quote is not in the reply`); }
+        if (["partly", "not_answered"].includes(x.state)) bad.push(...isQuestion(`${ref} follow_up`, x.follow_up));
+        x.updates = asList(x.updates);
+        for (const u of x.updates) {
+          const at = `${ref} ${u.field}`;
+          if (!FIELDS[u.grp]?.includes(u.field)) { bad.push(`${at} is not a known field for ${u.grp}`); continue; }
+          if (u.grp === "general") u.item_no = 0; else if (!(u.item_no > 0)) { bad.push(`${at} needs the item number`); continue; }
           if (kindOf(u.field) === "number") u.value = String(u.value).replace(/[$,]/g, "");
-          const e = badFormat(u.field, u.value); if (e) problems.push(e);
-          if (!quoteFound(u.quote ?? "", text)) problems.push(`${at}: the quote is not in the reply`);
-          else if (!["alcohol_sold", "removed", "business_type", "description", "status"].includes(u.field) && !appearsIn(u.field, u.value, u.quote)) problems.push(`${at}="${u.value}" is not in the quoted words`);
+          const e = badFormat(u.field, u.value); if (e) bad.push(e);
+          if (!quoteFound(u.quote ?? "", text)) bad.push(`${at}: the quote is not in the reply`);
+          else if (!["alcohol_sold", "removed", "business_type", "description", "status"].includes(u.field) && !appearsIn(u.field, u.value, u.quote)) bad.push(`${at}="${u.value}" is not in the quoted words`);
         }
+        if (bad.length) problems.push(...bad); else kept.set(ref, x);
       }
-      for (const p of a.new_points ?? []) { if (!quoteFound(p.quote ?? "", text)) problems.push("A new point quotes words that are not in the reply"); if (p.suggested_question) problems.push(...isQuestion("A suggested question", p.suggested_question)); }
-      if (!problems.length) reading = { answers: list, new_points: a.new_points ?? [] };
+      for (const p of asList(a.new_points)) {
+        const bad = quoteFound(p.quote ?? "", text) ? [] : ["A new point quotes words that are not in the reply"];
+        if (p.suggested_question) bad.push(...isQuestion("A suggested question", p.suggested_question));
+        if (bad.length) problems.push(...bad); else kept.set(`new ${plain(p.point)}`, p);
+      }
+      const left = questions.filter((q) => !kept.has(q.ref)).map((q) => q.ref);
+      if (left.length && !problems.length) problems.push(`Saved. Still needed: ${left.join(", ")}`);
+      if (!left.length) reading = { answers: questions.map((q) => kept.get(q.ref)), new_points: [...kept].filter(([k]) => k.startsWith("new ")).map(([, v]) => v) };
     } else if (name === "save_question") {
       if (a.already_answered) { if (!a.answer || !a.quote) problems.push("Give the answer, document and exact quote"); } else problems.push(...isQuestion("The question", a.question));
       problems.push(...quoted("The quote", a.document, a.quote));
@@ -152,7 +179,7 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
       if (!a.subject || !a.opening) problems.push("Give a subject and an opening");
       problems.push(...wording("The email", `${a.subject} ${a.opening}`));
       if (String(a.opening ?? "").includes("?")) problems.push("Leave the questions out of the opening. They are added for you");
-      if (!problems.length) email = { subject: String(a.subject).trim(), opening: String(a.opening).trim() };
+      if (!problems.length) email = { subject: String(a.subject).trim(), opening: String(a.opening).trim().replace(/^(hi|hello|dear|good (morning|afternoon))\b[^,.!\n]*[,.!]\s*/i, "").replace(/^[a-z]/, (c) => c.toUpperCase()) };
     } else if (name === "finish") {
       if (!(inp.job === "gaps" ? findings : inp.job === "reply" ? reading : asked)) problems.push("Nothing has been saved yet");
       else if (needsEmail() && !email) problems.push("There is a question for the broker, so call write_email first");
