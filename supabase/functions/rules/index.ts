@@ -1,14 +1,11 @@
 // Runs the fixed rules on the latest facts and saves the answer. Earlier answers are kept.
-import { db } from "./db.ts";
-import { assess, ENGINE_VERSION, type Fact } from "./engine.ts";
+import { allowed, db, must, reply } from "../_shared/setup.ts";
+import { applyUpdates, assess, ENGINE_VERSION, type Fact, type Update } from "./engine.ts";
 
-const must = <T>(r: { data: T; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data; };
-const reply = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 Deno.serve(async (req) => {
-  const token = req.headers.get("x-run-token") ?? "";
-  if (!token || (await db.rpc("check_run_token", { t: token })).data !== true) return reply({ error: "Not allowed" }, 401);
+  if (!(await allowed(req))) return reply({ error: "Not allowed" }, 401);
   const { submission_id } = await req.json().catch(() => ({}));
   try {
     const sub = must(await db.from("submissions").select("id, received_on").eq("id", String(submission_id)).maybeSingle());
@@ -17,7 +14,9 @@ Deno.serve(async (req) => {
     if (!run) return reply({ error: "This submission has not been read yet" }, 409);
     // deno-lint-ignore no-explicit-any
     const rows = must(await db.from("facts").select("grp, item_no, field, value, needs_check, documents(file_name)").eq("run_id", run.id)) as any[];
-    const facts: Fact[] = rows.map((f) => ({ ...f, document: f.documents?.file_name ?? "" }));
+    const read: Fact[] = rows.map((f) => ({ ...f, document: f.documents?.file_name ?? "" }));
+    const updates = must(await db.from("fact_updates").select("grp, item_no, field, value, source").eq("submission_id", sub.id).eq("status", "confirmed").order("decided_at").order("id")) as Update[];
+    const facts = applyUpdates(read, updates);
     const set = must(await db.from("rule_sets").select("version, rules").eq("active", true).single())!;
     const sanctions = must(await db.from("sanctions_list").select("name"))!;
     const coast = new Map(must(await db.from("coast_distance").select("address, zip, miles"))!.map((c) => [squash(c.address + c.zip), Number(c.miles)]));

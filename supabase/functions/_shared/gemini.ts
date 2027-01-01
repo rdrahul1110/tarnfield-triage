@@ -1,16 +1,16 @@
 // Connects the agent to Google Gemini. This is the main model. It can also read page images, so scans work too.
 // The agent speaks this format natively, so almost nothing needs translating here.
 // Each question has a time limit, because the free service sometimes takes a long time to reply.
-import { SYSTEM, TOOLS, type Llm } from "./agent.ts";
+import type { Any, Llm } from "./agent_loop.ts";
 
-export function gemini(key: string, model: string): Llm {
+export function gemini(key: string, model: string, system: string, tools: Any[]): Llm {
   return async (contents) => {
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         signal: AbortSignal.timeout(60_000),
         headers: { "content-type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents, tools: TOOLS, toolConfig: { functionCallingConfig: { mode: "ANY" } } }),
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, tools, toolConfig: { functionCallingConfig: { mode: "ANY" } } }),
       });
       if (res.ok) {
         const j = await res.json();

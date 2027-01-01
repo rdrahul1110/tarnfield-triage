@@ -1,0 +1,33 @@
+// Tests the code around the Checker with a scripted stand-in for the AI.
+import { compose, type Input, runChecker } from "../supabase/functions/checker/agent.ts";
+import type { Any } from "../supabase/functions/_shared/agent_loop.ts";
+const dir = new URL("../samples/submissions/", import.meta.url).pathname;
+const load = (s: string) => [...Deno.readDirSync(dir + s)].map((f) => ({ id: f.name, file_name: f.name, mime_type: "", bytes: Deno.readFileSync(`${dir}${s}/${f.name}`) }));
+const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
+const call = (name: string, args: Any) => ({ functionCall: { name, args } });
+const play = async (inp: Partial<Input>, script: Any[][]) => {
+  let i = 0; const told: string[] = [];
+  const out = await runChecker({ job: "gaps", docs: load("S03"), business: "Northgate", facts: "general: total_insured_value=24000000", ...inp }, (c) => { const last = c.at(-1).parts; for (const p of last) told.push(...(p.functionResponse?.response?.problems ?? [])); return Promise.resolve({ content: { role: "model", parts: script[i++] }, inTok: 1, outTok: 1 }); }, () => Promise.resolve());
+  return { out, told };
+};
+const gaps = [{ item: "Total insured value", kind: "conflict", detail: "The documents say $24,000,000, but the buildings add up to $27,500,000. The $3,500,000 gap equals the Asheville building" }];
+const finding = (q: string, x: Any = {}) => call("save_findings", { findings: [{ gap: "G1", who: "broker", finding: "Asheville was likely left out", question: q, document: "covering_note.pdf", quote: "Total insured value is $24.0M", ...x }] });
+const good = "Should Asheville, at $3.5M, be part of the cover?", read = call("read_document", { file_name: "covering_note.pdf" }), mail = call("write_email", { subject: "Northgate: one quick question", opening: "Thanks for sending Northgate over." }), end = call("finish", { summary: "x" });
+
+Deno.test("refuses invented numbers, internal wording, false quotes and early finish", async () => {
+  const { out, told } = await play({ gaps }, [[end], [read], [finding("Is the total $31,000,000?")], [finding("This is over the limit, can you confirm?")], [finding(good, { quote: "Asheville is new" })], [finding("Please confirm Asheville")], [finding(good)], [end], [mail], [end]]);
+  const t = told.join("|");
+  for (const w of ["Nothing has been saved", "31000000", "internal wording", "not in covering_note.pdf", "must be a question", "write_email first"]) ok(t.includes(w), `missing: ${w} in ${t}`);
+  ok(out.email && out.findings!.length === 1, "finished");
+});
+Deno.test("every gap needs a finding", async () => { const { told } = await play({ gaps: [...gaps, { item: "B", kind: "missing", detail: "b" }] }, [[read], [finding(good)], [call("save_findings", { findings: [{ gap: "G1", who: "broker", finding: "f", question: good }, { gap: "G2", who: "assistant", finding: "f", question: "Look it up" }] }), mail, end]]); ok(told.join().includes("G2 needs exactly one finding"), told.join()); });
+const open = [{ id: "a", topic: "Alcohol share of sales", question: "What share of sales is alcohol?" }, { id: "b", topic: "Closing time", question: "When do you close?" }], text = "We close at 2 am on weekends. Will check on the alcohol split.";
+const reading = (u: Any, x: Any = {}) => call("save_reading", { answers: [{ question: "Q1", state: "not_answered", follow_up: "Could you send the alcohol share of sales?", ...x }, { question: "Q2", state: "answered", answer: "2 am", quote: "We close at 2 am on weekends", updates: u }] });
+Deno.test("a reply: values must be in the broker's own words, and only open points are asked again", async () => {
+  const up = (value: string, field = "closing_time") => [{ grp: "general", item_no: 0, field, value, quote: "We close at 2 am on weekends" }];
+  const { out, told } = await play({ job: "reply", docs: [], open, reply: text }, [[reading(up("0.3", "alcohol_share"))], [reading(up("3 am"))], [reading(up("2 am"), { follow_up: null })], [reading(up("2 am"))], [mail, end]]);
+  const t = told.join("|"); for (const w of ['alcohol_share="0.3"', 'closing_time="3 am"', "Q1 follow_up needs a question"]) ok(t.includes(w), `missing ${w}: ${t}`);
+  ok(out.reading.answers[1].updates[0].value === "2 am" && out.email, "saved");
+});
+Deno.test("no follow-up email when everything is answered", async () => { const { out } = await play({ job: "reply", docs: [], open: [open[1]], reply: text }, [[call("save_reading", { answers: [{ question: "Q1", state: "answered", answer: "2 am", quote: "We close at 2 am" }] }), end]]); ok(out.email === null, "no email"); });
+Deno.test("the email lists every question", () => { const e = compose("Beth Aldous", "Hello.", ["One?", "Two?"]); ok(e.startsWith("Hi Beth,") && e.includes("1. One?\n2. Two?"), e); ok(!compose(null, "Hello.", ["One?"]).includes("1."), "one question has no number"); });

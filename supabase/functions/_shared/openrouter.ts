@@ -1,8 +1,6 @@
 // Connects the agent to OpenRouter. The agent itself does not know or care which provider is used.
-import { SYSTEM, TOOLS, type Llm } from "./agent.ts";
+import type { Any, Llm } from "./agent_loop.ts";
 
-// deno-lint-ignore no-explicit-any
-type Any = any;
 // OpenRouter writes tool descriptions slightly differently from Gemini, so translate them.
 function schema(s: Any): Any {
   if (Array.isArray(s) || s === null || typeof s !== "object") return s;
@@ -15,10 +13,10 @@ function schema(s: Any): Any {
   }
   return out;
 }
-const tools = TOOLS[0].functionDeclarations.map((f) => ({ type: "function", function: { name: f.name, description: f.description, parameters: schema(f.parameters) } }));
+const translate = (tools: Any[]) => tools[0].functionDeclarations.map((f: Any) => ({ type: "function", function: { name: f.name, description: f.description, parameters: schema(f.parameters) } }));
 
-export function toMessages(contents: Any[]): Any[] {
-  const out: Any[] = [{ role: "system", content: SYSTEM }];
+export function toMessages(contents: Any[], system: string): Any[] {
+  const out: Any[] = [{ role: "system", content: system }];
   for (const c of contents) {
     if (c.raw) { out.push(c.raw); continue; }
     const user: Any[] = [];
@@ -32,14 +30,15 @@ export function toMessages(contents: Any[]): Any[] {
   return out;
 }
 
-export function openrouter(key: string, models: string[]): Llm {
+export function openrouter(key: string, models: string[], system: string, toolList: Any[]): Llm {
+  const tools = translate(toolList);
   let current = 0; // Moves to the backup model for the rest of the run if the first one breaks.
   return async (contents) => {
     for (let attempt = 0; ; attempt++) {
       const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${key.trim()}`, "x-title": "Tarnfield triage" },
-        body: JSON.stringify({ model: models[current], messages: toMessages(contents).map((m) => { if (!current) return m; const { reasoning_details: _, ...rest } = m; return rest; }), tools, tool_choice: "required", max_tokens: 16000, temperature: 0 }),
+        body: JSON.stringify({ model: models[current], messages: toMessages(contents, system).map((m) => { if (!current) return m; const { reasoning_details: _, ...rest } = m; return rest; }), tools, tool_choice: "required", max_tokens: 16000, temperature: 0 }),
       });
       const j: Any = await res.json().catch(() => ({}));
       const message = j.choices?.[0]?.message;

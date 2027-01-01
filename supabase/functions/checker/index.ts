@@ -1,0 +1,140 @@
+// Runs the Checker agent and records what people do with its work. Nothing here sends a real email.
+import { aiChoices, allowed, callRules, db, must, reply } from "../_shared/setup.ts";
+import { type Any, type Log, withBackup } from "../_shared/agent_loop.ts";
+import { compose, type Job, JOBS, PROMPT_VERSION, runChecker, type Input } from "./agent.ts";
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
+const OPEN = ["draft", "sent"];
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return reply({ error: "Use POST" }, 405);
+  if (!(await allowed(req))) return reply({ error: "Not allowed" }, 401);
+  const b: Any = await req.json().catch(() => ({})), id = String(b.submission_id ?? "");
+  try {
+    const sub = must(await db.from("submissions").select("id, business_name").eq("id", id).maybeSingle());
+    if (!sub) return reply({ error: "No such submission" }, 404);
+    const latest = must(await db.from("current_queue").select("id, run_id, status, result, gaps").eq("submission_id", id).maybeSingle());
+    if (!latest) return reply({ error: "The rules have not judged this file yet" }, 409);
+    // A possible sanctions match is never discussed with the broker. Only Compliance may act on it.
+    if (latest.result === "stopped") {
+      await note(id, "system", "checker", "refused", { action: b.action, reason: "Possible sanctions match" });
+      return reply({ error: "This file is with Compliance, so nobody may contact the broker about it" }, 409);
+    }
+    const person = String(b.person ?? "").trim();
+    if (b.action !== "check" && !person) return reply({ error: "Say which person is doing this" }, 400);
+
+    if (b.action === "check") {
+      const settled = must(await db.from("questions").select("topic").eq("submission_id", id).in("status", OPEN))!.map((q) => q.topic);
+      const gaps = (latest.gaps as Any[]).filter((g) => !settled.includes(g.item));
+      if (!gaps.length) return reply({ nothing_to_do: true, reason: latest.gaps.length ? "Every gap already has an open question" : "The rules found no gaps" });
+      return await start(id, sub.business_name, latest, "gaps", { gaps });
+    }
+    if (b.action === "ask") {
+      if (!String(b.text ?? "").trim()) return reply({ error: "Type a question first" }, 400);
+      await note(id, "person", person, "typed_question", { text: b.text });
+      return await start(id, sub.business_name, latest, "ask", { rough: String(b.text) }, { person });
+    }
+    if (b.action === "reply") {
+      const text = String(b.text ?? "").trim();
+      if (!text) return reply({ error: "The reply is empty" }, 400);
+      const open = must(await db.from("questions").select("id, question, topic").eq("submission_id", id).eq("status", "sent").eq("who", "broker").order("created_at"))!;
+      if (!open.length) return reply({ error: "No questions are waiting for the broker" }, 409);
+      const n = (must(await db.from("broker_replies").select("id").eq("submission_id", id))!).length + 1;
+      const r = must(await db.from("broker_replies").insert({ submission_id: id, number: n, body: text, added_by: person }).select("id").single())!;
+      await note(id, "person", person, "broker_reply_added", { reply_id: r.id, number: n });
+      return await start(id, sub.business_name, latest, "reply", { reply: text, open }, { reply_id: r.id, number: n });
+    }
+    if (b.action === "send") {
+      const e = must(await db.from("emails").select("*").eq("id", b.email_id).eq("submission_id", id).maybeSingle());
+      if (!e || e.status !== "draft") return reply({ error: "That draft is not waiting to be sent" }, 409);
+      const body = String(b.body ?? e.body);
+      must(await db.from("emails").update({ status: "sent", sent_body: body, sent_by: person, sent_at: new Date().toISOString() }).eq("id", e.id));
+      must(await db.from("questions").update({ status: "sent" }).in("id", e.question_ids).eq("status", "draft"));
+      await note(id, "person", person, "email_sent", { email_id: e.id, kind: e.kind, edited: body !== e.body });
+      return reply({ sent: true, note: "Recorded as sent. This demo does not send real email" });
+    }
+    if (b.action === "decide_updates") {
+      const ids: string[] = b.update_ids ?? [], status = b.accept === false ? "rejected" : "confirmed";
+      const done = must(await db.from("fact_updates").update({ status, decided_by: person, decided_at: new Date().toISOString() }).eq("submission_id", id).eq("status", "proposed").in("id", ids).select("grp, item_no, field, value"))!;
+      if (!done.length) return reply({ error: "None of those changes are waiting for a decision" }, 409);
+      await note(id, "person", person, `changes_${status}`, { changes: done });
+      return reply({ [status]: done.length, rules: status === "confirmed" ? await (await callRules(req, id)).json() : null });
+    }
+    if (b.action === "correct") {
+      // A person fixes a fact directly, for example after looking something up.
+      const rows = (b.changes ?? []).map((c: Any) => ({ submission_id: id, grp: c.grp, item_no: c.item_no ?? 0, field: c.field, value: c.value === null ? null : String(c.value), quote: c.why ?? null, source: `corrected by ${person}`, status: "confirmed", decided_by: person, decided_at: new Date().toISOString() }));
+      if (!rows.length || rows.some((r: Any) => !r.quote)) return reply({ error: "Every correction needs a reason" }, 400);
+      must(await db.from("fact_updates").insert(rows));
+      await note(id, "person", person, "facts_corrected", { changes: rows.map((r: Any) => ({ grp: r.grp, item_no: r.item_no, field: r.field, value: r.value, why: r.quote })) });
+      return reply({ corrected: rows.length, rules: await (await callRules(req, id)).json() });
+    }
+    if (b.action === "close_question" || b.action === "reopen_question") {
+      if (!b.reason) return reply({ error: "Give a reason" }, 400);
+      const to = b.action === "close_question" ? "closed" : "sent";
+      const q = must(await db.from("questions").update({ status: to, closed_by: to === "closed" ? person : null, closed_at: to === "closed" ? new Date().toISOString() : null }).eq("id", b.question_id).eq("submission_id", id).select("id").maybeSingle());
+      if (!q) return reply({ error: "No such question" }, 404);
+      await note(id, "person", person, b.action, { question_id: q.id, reason: b.reason });
+      return reply({ status: to });
+    }
+    return reply({ error: "Unknown action" }, 400);
+  } catch (e) { return reply({ error: e instanceof Error ? e.message : String(e) }, 500); }
+});
+
+const note = async (submission_id: string, actor_type: string, actor: string, action: string, detail: Record<string, unknown>) => { must(await db.from("logbook").insert({ submission_id, actor_type, actor, action, detail })); };
+
+async function start(id: string, business: string, latest: Any, job: Job, extra: Partial<Input>, ctx: Any = {}) {
+  const run = must(await db.from("agent_runs").insert({ submission_id: id, agent: `checker_${job}`, model: "not chosen yet", prompt_version: PROMPT_VERSION }).select("id").single())!;
+  EdgeRuntime.waitUntil(work(id, business, latest, job, extra, ctx, run.id));
+  return reply({ run_id: run.id }, 202);
+}
+
+async function work(id: string, business: string, latest: Any, job: Job, extra: Partial<Input>, ctx: Any, run_id: string) {
+  const log: Log = (action, detail) => note(id, "agent", "checker", action, { run_id, ...detail });
+  try {
+    const rows = must(await db.from("documents").select("*").eq("submission_id", id).order("file_name"))!;
+    const docs = await Promise.all(rows.map(async (d) => { const f = await db.storage.from("submissions").download(d.storage_path); if (f.error) throw new Error(f.error.message); return { ...d, bytes: new Uint8Array(await f.data.arrayBuffer()) }; }));
+    const facts = must(await db.from("facts").select("grp, item_no, field, value, documents(file_name)").eq("run_id", latest.run_id).order("grp").order("item_no")) as Any[];
+    const broker = facts.find((f) => f.field === "broker_name" && f.value)?.value ?? null;
+    const lines = new Map<string, string[]>();
+    for (const f of facts) { const k = f.grp === "general" ? `general (${f.documents?.file_name})` : `${f.grp} ${f.item_no}`; lines.set(k, [...(lines.get(k) ?? []), `${f.field}=${f.value ?? "missing"}`]); }
+    const asked = must(await db.from("questions").select("question").eq("submission_id", id).eq("who", "broker").in("status", ["draft", "sent", "answered"]))!.map((q) => q.question);
+    const input: Input = { job, docs, business, facts: [...lines].map(([k, v]) => `${k}: ${v.join("; ")}`).join("\n"), asked: job === "reply" ? [] : asked, ...extra };
+    const { out, model } = await withBackup(aiChoices(JOBS[job].system, JOBS[job].tools), log, async (model) => {
+      must(await db.from("agent_runs").update({ model }).eq("id", run_id)); await log("started", { model, job, prompt: PROMPT_VERSION });
+    }, (ai) => runChecker(input, ai.llm, log));
+
+    const add = async (q: Any) => must(await db.from("questions").insert({ submission_id: id, run_id, ...q }).select("id, question").single())!;
+    const ready: { id: string; question: string }[] = []; let kind = "first";
+    if (job === "gaps") {
+      for (const f of out.findings!) {
+        const g = out.gaps.find((x: Any) => x.id === f.gap)!;
+        const q = await add({ topic: g.item, who: f.who === "nobody" ? "assistant" : f.who, raised_by: "checker", question: f.question || `Please confirm: ${f.finding}`, finding: f.finding, document: f.document, quote: f.quote, status: "draft" });
+        if (f.who === "broker") ready.push(q);
+      }
+    } else if (job === "ask") {
+      const a = out.asked!;
+      if (a.already_answered) await add({ topic: "Underwriter question", who: "broker", raised_by: ctx.person, question: extra.rough, finding: a.finding, document: a.document, quote: a.quote, answer: a.answer, status: "answered" });
+      else { kind = "underwriter"; ready.push(await add({ topic: "Underwriter question", who: "broker", raised_by: ctx.person, question: a.question, finding: a.finding, document: a.document, quote: a.quote, status: "draft" })); }
+    } else {
+      kind = "follow_up";
+      for (const a of out.reading!.answers) {
+        const q = out.questions.find((x: Any) => x.ref === a.question)!;
+        if (a.state !== "not_answered") must(await db.from("questions").update({ answer: a.answer, answer_quote: a.quote, reply_id: ctx.reply_id, status: "answered" }).eq("id", q.id));
+        if (a.updates?.length) must(await db.from("fact_updates").insert(a.updates.map((u: Any) => ({ submission_id: id, reply_id: ctx.reply_id, question_id: q.id, grp: u.grp, item_no: u.item_no, field: u.field, value: u.value, quote: u.quote, source: `broker_reply_${ctx.number}.txt`, status: "proposed" }))));
+        if (a.state !== "answered") {
+          // The old question makes way for one that asks only for what is left.
+          if (a.state === "not_answered") must(await db.from("questions").update({ status: "replaced" }).eq("id", q.id));
+          ready.push(await add({ topic: q.topic, who: "broker", raised_by: "checker", question: a.follow_up, parent_id: q.id, finding: a.state === "partly" ? `Partly answered: ${a.answer}` : "The reply did not answer this", status: "draft" }));
+        }
+      }
+      must(await db.from("broker_replies").update({ new_points: out.reading!.new_points }).eq("id", ctx.reply_id));
+    }
+    if (ready.length && out.email) must(await db.from("emails").insert({ submission_id: id, run_id, kind, subject: out.email.subject, body: compose(broker, out.email.opening, ready.map((q) => q.question)), question_ids: ready.map((q) => q.id) }));
+    must(await db.from("agent_runs").update({ status: "done", model: out.models.join(", ") || model, steps: out.steps, input_tokens: out.inTok, output_tokens: out.outTok, finished_at: new Date().toISOString() }).eq("id", run_id));
+    await log("finished", { job, broker_questions: ready.length, steps: out.steps });
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    await db.from("agent_runs").update({ status: "failed", error, finished_at: new Date().toISOString() }).eq("id", run_id);
+    await log("failed", { error });
+  }
+}

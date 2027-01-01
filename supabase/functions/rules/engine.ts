@@ -1,8 +1,10 @@
 // The fixed rules. No AI here: the same facts always give the same answer.
 // Limits come from the database, so they can change without changing this code.
-export const ENGINE_VERSION = "rules-2";
+export const ENGINE_VERSION = "rules-3";
 
 export type Fact = { grp: string; item_no: number; field: string; value: string | null; document: string; needs_check: boolean };
+// A correction that a person has confirmed, for example from a broker's reply.
+export type Update = { grp: string; item_no: number; field: string; value: string | null; source: string };
 type Band = { fits_max: number; review_max: number };
 export type Rules = {
   states: string[]; business_types: { fits: string[]; review: string[]; outside: string[] };
@@ -37,6 +39,17 @@ function clock(v: string): number | null {
   const m = v.trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm)?$/);
   if (!m) return null;
   return ((Number(m[1]) % (m[3] ? 12 : 24)) + (m[3] === "pm" ? 12 : 0)) * 60 + Number(m[2] ?? 0);
+}
+
+// Confirmed corrections replace the earlier value in the sums. The original facts stay in the record.
+export function applyUpdates(facts: Fact[], updates: Update[]): Fact[] {
+  let out = [...facts];
+  for (const u of updates) {
+    out = out.filter((f) => !(f.grp === u.grp && f.item_no === u.item_no && f.field === u.field));
+    if (u.field === "removed" && u.value === "yes") { out = out.filter((f) => !(f.grp === u.grp && f.item_no === u.item_no)); continue; }
+    out.push({ grp: u.grp, item_no: u.item_no, field: u.field, value: u.value, document: u.source, needs_check: false });
+  }
+  return out;
 }
 
 export function assess(inp: Input) {
@@ -146,7 +159,11 @@ export function assess(inp: Input) {
   const miles = locations.map((l) => inp.coast(l.address ?? "", l.zip ?? ""));
   const near = locations.map((l, i) => miles[i] !== null && miles[i]! <= L.coast_miles.review_at_or_below ? `${place(l, i)} (${miles[i]} miles)` : "").filter(Boolean);
   if (near.length) add("Coast", "review", `Close to a hurricane coast: ${list(near)}`);
-  else if (!locations.length || miles.some((m) => m === null)) add("Coast", "unknown", `Distance to the coast is unknown for ${list(locations.map((l, i) => miles[i] === null ? place(l, i) : "").filter(Boolean)) || "every location"}`);
+  else if (locations.length && miles.some((m) => m === null)) {
+    const w = list(locations.map((l, i) => miles[i] === null ? place(l, i) : "").filter(Boolean));
+    missing("Distance to the coast", `Our distance list has no entry for ${w}. Someone at Tarnfield needs to look it up`);
+    add("Coast", "unknown", `Distance to the coast is unknown for ${w}`);
+  } else if (!locations.length) add("Coast", "unknown", "There are no locations to check");
   else add("Coast", "fits", `No location is within ${L.coast_miles.review_at_or_below} miles of a hurricane coast`);
 
   // 7. Alcohol. If any document says it is sold, treat it as sold.

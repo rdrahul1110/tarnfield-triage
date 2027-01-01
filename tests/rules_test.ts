@@ -1,4 +1,4 @@
-import { assess, type Fact, namesMatch } from "../supabase/functions/rules/engine.ts";
+import { applyUpdates, assess, type Fact, namesMatch } from "../supabase/functions/rules/engine.ts";
 const at = (p: string) => JSON.parse(Deno.readTextFileSync(new URL("../samples/" + p, import.meta.url)));
 const rules = at("stand_ins/appetite_rules.json"), key = at("answer_key/answer_key.json").submissions, coastList = at("stand_ins/coast_distance.json").miles_to_hurricane_coast;
 const sanctions = at("stand_ins/sanctions_list.json").entries;
@@ -51,7 +51,7 @@ Deno.test("claims: 2 fits, 3 review, 5 outside, open claims include the reserve"
 Deno.test("missing never means fine", () => {
   eq(run(set(clean(), "insured_value", null, 1)).result, "no_result", "missing value"); eq(run(set(clean(), "alcohol_sold", null)).result, "no_result", "alcohol unknown");
   eq(run(set(clean(), "year_built", null, 1)).status, "incomplete", "missing year"); eq(run([]).status, "incomplete", "empty file"); eq(run([]).result, "no_result", "empty file result");
-  eq(run(clean(), { coast: () => null }).result, "no_result", "coast unknown"); eq(run([...noClaims(), ...claim(1, "2025-01-01", null, null)]).status, "incomplete", "claim without amount");
+  eq(run(clean(), { coast: () => null }).result, "no_result", "coast unknown"); eq(run(clean(), { coast: () => null }).status, "incomplete", "coast unknown is missing"); eq(run([...noClaims(), ...claim(1, "2025-01-01", null, null)]).status, "incomplete", "claim without amount");
   eq(run(set(clean(), "claims_report_date", null)).status, "incomplete", "undated claims history"); eq(run(set(clean(), "claims_report_date", "2026-10-05")).status, "incomplete", "91 days old"); eq(run(set(clean(), "claims_report_date", "2026-10-06")).status, "complete", "90 days old");
 });
 Deno.test("a known problem still shows when something is missing", () => { const f = set(set(clean(), "insured_value", null, 1), "insured_value", 21_000_000, 2); eq(run(f).result, "outside", "result"); eq(run(f).status, "incomplete", "status"); });
@@ -79,3 +79,10 @@ Deno.test("volume: a month of 1,200 files", () => {
   const ranked = out.filter((a) => a.queue === "ranked").sort((x, y) => y.total_points! - x.total_points!); const ms = Math.round(performance.now() - t0);
   eq(out.length, 1200, "all done"); eq(ranked[0].total_points! >= ranked.at(-1)!.total_points!, true, "sorted"); console.log(`1,200 files judged and ranked in ${ms} ms`);
 });
+Deno.test("confirmed answers change the result, and the original facts are untouched", () => {
+  const s6 = facts(key[5]), before = JSON.stringify(s6), u = (field: string, value: string) => ({ grp: "general", item_no: 0, field, value, source: "broker_reply_1.txt" });
+  const mid = run(applyUpdates(s6, [u("alcohol_sold", "yes"), u("closing_time", "2 am")])); eq([mid.status, mid.gaps.map((g) => g.item)], ["incomplete", ["Alcohol share of sales"]], "half answered");
+  const low = run(applyUpdates(s6, [u("alcohol_sold", "yes"), u("closing_time", "2 am"), u("alcohol_share", "0.2")])); eq([low.result, low.status], ["review", "complete"], "20%");
+  const high = run(applyUpdates(s6, [u("alcohol_sold", "yes"), u("closing_time", "2 am"), u("alcohol_share", "0.6")])); eq(high.result, "outside", "60%"); eq(JSON.stringify(s6), before, "originals");
+});
+Deno.test("a building the broker removes is left out of the sums", () => { const a = run(applyUpdates(facts(key[2]), [{ grp: "location", item_no: 5, field: "removed", value: "yes", source: "r" }])); eq([a.figures.total_value, a.result, a.gaps.length], [24_000_000, "fits", 0], "without Asheville"); });

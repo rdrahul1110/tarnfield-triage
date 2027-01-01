@@ -20,6 +20,7 @@ export async function openDoc(d: Doc): Promise<ReadDoc> {
     });
     return { ...d, text: out.join("\n"), scanned: false };
   }
+  if (d.file_name.endsWith(".txt")) return { ...d, text: new TextDecoder().decode(d.bytes), scanned: false };
   const pdf = await getDocumentProxy(d.bytes.slice());
   const { text } = await extractText(pdf, { mergePages: true });
   return { ...d, text, scanned: text.trim().length < 20 };
@@ -35,7 +36,7 @@ export function toNumber(s: string): number | null {
   const n = Number(m[1]) * (u === "k" ? 1e3 : u === "m" || u === "million" ? 1e6 : u === "%" ? 0.01 : 1);
   return Math.round(n * 1e4) / 1e4;
 }
-function numbersIn(text: string): Set<number> {
+export function numbersIn(text: string): Set<number> {
   const out = new Set<number>();
   for (const m of text.matchAll(/\$?\d[\d,]*(?:\.\d+)?\s?(?:million|[kKmM%](?![a-zA-Z]))?/g)) {
     const n = toNumber(m[0]);

@@ -1,5 +1,6 @@
 // The Reader agent. It has a goal and a set of tools, and decides for itself which tool to use next.
-import { appearsIn, badFormat, kindOf, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "./documents.ts";
+import { appearsIn, badFormat, kindOf, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
+import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
 export const PROMPT_VERSION = "reader-3";
 export const MAX_STEPS = 14;
@@ -48,17 +49,12 @@ export const TOOLS = [{ functionDeclarations: [
 ] }];
 
 export type Fact = { grp: "general" | "location" | "claim"; item_no: number; field: string; value: string | null; document_id: string | null; page: number | null; quote: string | null; confidence: number; source_verified: boolean; needs_check: boolean };
-// deno-lint-ignore no-explicit-any
-type Any = any;
-export type Llm = (contents: Any[]) => Promise<{ content: Any; inTok: number; outTok: number; model?: string }>;
-export type Log = (action: string, detail: Record<string, unknown>) => Promise<void>;
 
 export async function runReader(docs: Doc[], llm: Llm, log: Log) {
   const open = new Map<string, ReadDoc>();
   const general = new Map<string, Fact>();
   let locations: Fact[] | null = null, claims: Fact[] | null = null;
-  const models = new Set<string>();
-  let inTok = 0, outTok = 0, refusals = 0, summary = "", steps = 0, finished = false;
+  let refusals = 0, summary = "";
   let problems: string[] = [];
 
   const make = (grp: Fact["grp"], item_no: number, field: string, raw: unknown, r: Any): { fact?: Fact; error?: string } => {
@@ -86,19 +82,10 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
     return { saved: facts.length, problems };
   };
 
-  const contents: Any[] = [{ role: "user", parts: [{ text: `Documents in this submission:\n${docs.map((d) => `- ${d.file_name}`).join("\n")}` }] }];
-
-  while (steps < MAX_STEPS && !finished) {
-    steps++;
-    const r = await llm(contents);
-    inTok += r.inTok; outTok += r.outTok;
-    if (r.model) models.add(r.model);
-    contents.push(r.content);
-    const calls = (r.content?.parts ?? []).filter((p: Any) => p.functionCall).map((p: Any) => p.functionCall);
-    if (!calls.length) { contents.push({ role: "user", parts: [{ text: "Use a tool. Call finish when everything is saved." }] }); continue; }
-    const replies: Any[] = [], attachments: Any[] = [];
-    for (const c of calls) {
-      const a = c.args ?? {};
+  const first = `Documents in this submission:\n${docs.map((d) => `- ${d.file_name}`).join("\n")}`;
+  const run = await runLoop(llm, first, async (name, a) => {
+      const c = { name }, attach: Any[] = [];
+      let finished = false;
       let out: Record<string, unknown>;
       if (c.name === "read_document") {
         const d = docs.find((x) => x.file_name === a.file_name);
@@ -109,7 +96,7 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
           if (o.scanned) {
             // No text inside, so the AI has to look at the page. Documents with text are sent as text only.
             out = { note: "This is a scan with no text. Read the attached page image by eye." };
-            attachments.push({ text: `Pages of ${d.file_name}:` }, ...scanImages(d.bytes).map((x) => ({ inlineData: { mimeType: x.mimeType, data: base64(x.bytes) } })));
+            attach.push({ text: `Pages of ${d.file_name}:` }, ...scanImages(d.bytes).map((x) => ({ inlineData: { mimeType: x.mimeType, data: base64(x.bytes) } })));
           } else out = { text: o.text };
           await log("read_document", { file: d.file_name, scanned: o.scanned });
         }
@@ -144,14 +131,10 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
         if (missing.length && refusals < 3) { refusals++; out = { finished: false, still_to_do: missing }; await log("finish_refused", { missing }); }
         else { finished = true; summary = String(a.summary ?? ""); out = { finished: true }; }
       } else out = { error: "Unknown tool" };
-      replies.push({ functionResponse: { ...(c.id ? { id: c.id } : {}), name: c.name, response: out } });
-    }
-    contents.push({ role: "user", parts: [...replies, ...attachments] });
-  }
-  if (!finished) throw new Error(`Stopped after ${steps} steps without finishing`);
+      return { out, attach, done: finished };
+  }, MAX_STEPS);
   // A blank adds nothing when another document gives the answer, so drop it.
   const all = [...general.values()];
   const useful = all.filter((f, i) => f.value !== null || !all.some((o, k) => o.field === f.field && (o.value !== null || k < i)));
-  return { facts: [...useful, ...(locations ?? []), ...(claims ?? [])], summary, steps, inTok, outTok, models: [...models] };
+  return { facts: [...useful, ...(locations ?? []), ...(claims ?? [])], summary, ...run };
 }
-function base64(b: Uint8Array) { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }

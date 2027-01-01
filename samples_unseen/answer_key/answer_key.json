@@ -1474,8 +1474,8 @@
   "business": "Driftwood Storage Company",
   "tests": "A coast address with no distance on file",
   "result": "no_result",
-  "status": "complete",
-  "total_points": 45,
+  "status": "incomplete",
+  "total_points": 25,
   "general": {
    "business_name": "Driftwood Storage Company",
    "owners": "Alan Pryor",

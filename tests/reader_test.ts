@@ -1,6 +1,6 @@
 // Tests the code around the AI with a scripted stand-in model. No API key needed.
 import { runReader } from "../supabase/functions/reader/agent.ts";
-import { appearsIn, openDoc } from "../supabase/functions/reader/documents.ts";
+import { appearsIn, openDoc } from "../supabase/functions/_shared/documents.ts";
 const dir = new URL("../samples/submissions/", import.meta.url).pathname;
 const load = (s: string) => [...Deno.readDirSync(dir + s)].map((f) => ({ id: f.name, file_name: f.name, mime_type: f.name.endsWith("pdf") ? "application/pdf" : "xlsx", bytes: Deno.readFileSync(`${dir}${s}/${f.name}`) }));
 const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
@@ -33,18 +33,18 @@ Deno.test("agent loop: refuses early finish, flags an invented value", async () 
   const bad = r.facts.filter((x) => x.needs_check).map((x) => x.field);
   ok(JSON.stringify(bad) === '["total_insured_value"]', "only the invented total is flagged: " + bad);
 });
-import { scanImages } from "../supabase/functions/reader/documents.ts";
-import { toMessages } from "../supabase/functions/reader/openrouter.ts";
+import { scanImages } from "../supabase/functions/_shared/documents.ts";
+import { toMessages } from "../supabase/functions/_shared/openrouter.ts";
 Deno.test("scan image is pulled out of the PDF, and messages keep their order", () => {
   const im = scanImages(load("S05").find((d) => d.file_name === "application.pdf")!.bytes);
   ok(im.length === 1 && im[0].bytes.length > 20000, "one page image"); Deno.writeFileSync("/tmp/scan.jpg", im[0].bytes);
-  const m = toMessages([{ role: "user", parts: [{ text: "hi" }] }, { raw: { role: "assistant", content: "", tool_calls: [] }, parts: [] }, { role: "user", parts: [{ functionResponse: { id: "1", name: "x", response: {} } }, { text: "Pages" }] }]);
+  const m = toMessages([{ role: "user", parts: [{ text: "hi" }] }, { raw: { role: "assistant", content: "", tool_calls: [] }, parts: [] }, { role: "user", parts: [{ functionResponse: { id: "1", name: "x", response: {} } }, { text: "Pages" }] }], "system");
   ok(m.map((x) => x.role).join() === "system,user,assistant,tool,user", "order");
 });
-import { openrouter } from "../supabase/functions/reader/openrouter.ts";
+import { openrouter } from "../supabase/functions/_shared/openrouter.ts";
 Deno.test("switches to the backup model when the first one breaks", async () => {
   const used: string[] = []; const real = globalThis.fetch;
   globalThis.fetch = ((_: unknown, o: RequestInit) => { const m = JSON.parse(String(o.body)).model; used.push(m); return Promise.resolve(m === "a" ? new Response('{"error":{"code":503,"message":"down"}}', { status: 503 }) : new Response(JSON.stringify({ model: m, choices: [{ message: { content: "", tool_calls: [] } }] }))); }) as typeof fetch;
-  try { const llm = openrouter("k", ["a", "b"]); await llm([]); await llm([]); } finally { globalThis.fetch = real; }
+  try { const llm = openrouter("k", ["a", "b"], "s", [{ functionDeclarations: [] }]); await llm([]); await llm([]); } finally { globalThis.fetch = real; }
   ok(used.join() === "a,b,b", "order was " + used);
 });
