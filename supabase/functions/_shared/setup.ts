@@ -1,7 +1,6 @@
 // Settings every function shares. This is the only file that touches keys.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { gemini } from "./gemini.ts";
-import { openrouter } from "./openrouter.ts";
+import { gemini, openrouter } from "./providers.ts";
 import type { Ai } from "./agent_loop.ts";
 
 export const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

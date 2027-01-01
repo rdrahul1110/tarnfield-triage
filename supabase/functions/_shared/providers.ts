@@ -1,4 +1,5 @@
-// Connects the agent to OpenRouter. The agent itself does not know or care which provider is used.
+// Connects the agents to the two AI providers. Gemini is the main one and OpenRouter is the backup.
+// Nothing else in the code knows which provider is used.
 import type { Any, Llm } from "./agent_loop.ts";
 
 // OpenRouter writes tool descriptions slightly differently from Gemini, so translate them.
@@ -60,6 +61,28 @@ export function openrouter(key: string, models: string[], system: string, toolLi
         continue;
       }
       throw new Error(`OpenRouter ${code}: ${why}`);
+    }
+  };
+}
+
+export function gemini(key: string, model: string, system: string, tools: Any[]): Llm {
+  return async (contents) => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        signal: AbortSignal.timeout(60_000),
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, tools, toolConfig: { functionCallingConfig: { mode: "ANY" } } }),
+      });
+      if (res.ok) {
+        const j = await res.json();
+        const content = j.candidates?.[0]?.content; // Kept whole, because Gemini needs its own notes sent back.
+        if (!content?.parts) throw new Error(`The model returned no answer (${j.candidates?.[0]?.finishReason ?? j.promptFeedback?.blockReason ?? "unknown"})`);
+        return { content, inTok: j.usageMetadata?.promptTokenCount ?? 0, outTok: (j.usageMetadata?.candidatesTokenCount ?? 0) + (j.usageMetadata?.thoughtsTokenCount ?? 0), model: j.modelVersion ?? model };
+      }
+      const body = (await res.text()).slice(0, 400);
+      if ((res.status === 429 || res.status >= 500) && attempt < 3) { await new Promise((r) => setTimeout(r, 4000 * 2 ** attempt)); continue; }
+      throw new Error(`Gemini ${res.status}: ${body}`);
     }
   };
 }

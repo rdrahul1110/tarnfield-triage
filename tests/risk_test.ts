@@ -1,0 +1,24 @@
+import { type Input, runRisk } from "../supabase/functions/risk/agent.ts";
+import type { Any } from "../supabase/functions/_shared/agent_loop.ts";
+const dir = new URL("../samples/submissions/", import.meta.url).pathname;
+const load = (s: string) => [...Deno.readDirSync(dir + s)].map((f) => ({ id: f.name, file_name: f.name, mime_type: "", bytes: Deno.readFileSync(`${dir}${s}/${f.name}`) }));
+const ok = (c: unknown, m: string) => { if (!c) throw new Error(m); };
+const coast = { check: "Coast", outcome: "review", reason: "Close to a hurricane coast: Mount Pleasant (4 miles)" }, state = { check: "State", outcome: "fits", reason: "Every location is in a state Tarnfield covers" };
+const base: Input = { docs: load("S04"), business: "Palmetto", facts: "general: x", guidance: "- Ask about the roof.", result: "review", unconfirmed: 0, checks: [coast, state], gaps: [] };
+const good = (x: Any = {}) => ({ business: "Stores paper goods.", strengths: [{ text: "All states are covered.", source_type: "rule", check: "State" }], worries: [{ text: "The claim was wind damage at the coastal site.", severity: "moderate", source_type: "document", document: "claims_history.pdf", quote: "Wind damage to roof" }, { text: "One site is near the coast.", severity: "serious", source_type: "rule", check: "coast" }], unknowns: [], recommendation: "refer", reason: "The coastal site needs a senior look.", questions: [], ...x });
+const play = async (inp: Partial<Input>, tries: Any[]) => {
+  const told: string[] = [], script = [["claims_history.pdf", "covering_note.pdf"].map((f) => ({ functionCall: { name: "read_document", args: { file_name: f } } })), ...tries.map((a) => [{ functionCall: { name: "save_summary", args: a } }])]; let i = 0;
+  const out = await runRisk({ ...base, ...inp }, (c) => { for (const p of c.at(-1).parts) told.push(...(p.functionResponse?.response?.problems ?? [])); return Promise.resolve({ content: { role: "model", parts: script[i++] }, inTok: 1, outTok: 1 }); }, () => Promise.resolve());
+  return { out, t: told.join("|") };
+};
+Deno.test("risk: refuses each kind of bad page", async () => {
+  const w = good().worries;
+  const { out, t } = await play({}, [good({ recommendation: "quote" }), good({ worries: [w[0]] }), good({ worries: [{ ...w[0], quote: "Flood damage" }, w[1]] }), good({ reason: "It could cost $9,999,999." }), good({ strengths: [{ text: "Coast is fine.", source_type: "rule", check: "Coast" }] }), good({ worries: [{ ...w[0], source_type: "guidance" }, w[1]], business: "An elderly owner." }), good()]);
+  for (const x of ["must be refer or decline", "must appear as a worry", "quote is not in claims_history.pdf", "9999999", "did not pass", "guidance alone", "personal traits"]) ok(t.includes(x), `missing: ${x} in ${t}`);
+  ok(out.summary.worries[0].severity === "serious", "most serious first");
+});
+Deno.test("risk: a broken limit is always serious, and unconfirmed facts are always mentioned", async () => {
+  const g = good({ recommendation: "decline" }), { out, t } = await play({ result: "outside", unconfirmed: 12, checks: [{ ...coast, outcome: "outside" }, state] }, [{ ...g, worries: [{ ...g.worries[1], severity: "minor" }] }, g]);
+  ok(t.includes("severity is serious"), t); ok(out.summary.unknowns.at(-1).text.startsWith("12 facts"), "unconfirmed");
+});
+Deno.test("risk: never runs on a stopped or unfinished file", async () => { for (const r of ["stopped", "no_result"]) { let failed = false; try { await play({ result: r }, [good()]); } catch { failed = true; } ok(failed, r); } });
