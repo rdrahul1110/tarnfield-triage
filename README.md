@@ -2,7 +2,7 @@
 
 Submission intake and underwriting triage for Tarnfield Commercial Insurance, a fictional US insurer. Agents prepare each submission. A person makes every decision to quote, decline or refer.
 
-**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent and screens come next.
+**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent works. Its latest version is still being re-tested. The decision step and screens come next.
 
 ## How the Reader agent works
 
@@ -32,6 +32,25 @@ Testing exposed faults that are now fixed: findings without evidence, answers re
 
 Assumptions: a reminder is drafted after 2 working days of silence, with two at most. Underwriters may also ask the broker questions before deciding, which the brief does not say.
 
+## How the Risk agent works
+
+It runs when a file is complete, or when a limit rules it out. It reads the documents, the facts, the rule results and a short guidance note for that type of business. Then it writes one page: what the business does, strengths, worries, what is unknown, and a recommendation with its reason.
+
+- **It cannot overrule the limits.** A file inside every limit can be quoted or referred. A file over a limit can never get "quote".
+- **Every point has a source.** Code checks that each quote is in the document and each number is in the file.
+- **Code adds the rule findings**, so the agent cannot leave one out or reword it.
+- **A repair only the broker mentions is not a strength.** It stays an unknown until there is proof.
+- **It never runs** on a file with Compliance or one that is not complete.
+
+Tested on 2 January 2027, with expected answers committed first:
+
+- **First run, 12 files:** the right action on 11. It referred S02, where we expected a quote. Its wording also had faults, listed in `results/risk_first_run.md`.
+- **After fixes, 15 files new to this agent:** the 14 that finished matched. T10 hit a free service limit, and matched when it ran again after more changes.
+- **The instructions hidden in T17** were ignored.
+- **A fault we caused:** a new check confused "woodworking" with a wood building and blocked S05 three times. It is fixed and has its own test.
+
+The waiting line runs the Reader and Risk agents one at a time. If the free daily limit runs out, a file waits an hour and keeps its three tries.
+
 ## Correction, 1 January 2027
 
 T20 has no coast distance on file. The guide says to treat that as missing, but both the rules and the answer key called the file complete. Both were fixed after the unseen test, so T20's original 'correct' result was wrong by our own guide.
@@ -54,7 +73,7 @@ The same person designed the system and these test files, and all are invented, 
 
 - **Reader:** 396 of 396 expected facts matched the answer key across all 8 submissions, on the latest run of each. An earlier version scored 378 of 380, and its two misses were wording.
 - **Rules:** result, points and queue order matched the answer key on all 8, using the facts the Reader found.
-- **Tests:** 42 tests pass, including the edges of each limit.
+- **Tests:** 48 tests pass, including the edges of each limit.
 
 These are small, invented files, and the code was improved using the same files it is scored on. Expect lower accuracy on real submissions.
 
@@ -66,6 +85,7 @@ Models: `gemini-3.5-flash-lite` is the main model. `nvidia/nemotron-3.5-super-vl
 | --- | --- |
 | `supabase/functions/reader` | The Reader agent |
 | `supabase/functions/checker` | The Checker agent and the actions people take on its work |
+| `supabase/functions/risk` | The Risk agent |
 | `supabase/functions/_shared` | Code the agents share. `setup.ts` is the only file that touches keys |
 | `supabase/functions/rules` | The fixed rules. `engine.ts` holds every check |
 | `supabase/functions/unpack-samples` | Unpacks the sample zip in file storage, leaving out the answer key |
@@ -81,5 +101,6 @@ Models: `gemini-3.5-flash-lite` is the main model. `nvidia/nemotron-3.5-super-vl
 - The sanctions list and coast distances are made-up stand-ins. An address without a distance is treated as unknown.
 - The demo pretends today is 4 January 2027, so queue points stay the same. Delete `demo_date` in `app_settings` to use the real date.
 - Assistants need help choosing what to work on first. The brief does not say this.
+- The guidance notes for each type of business are short and invented. Tarnfield would replace them with its own manual.
 - Scanned documents have no text for code to check, so a person confirms facts read from them.
 - Free AI services may keep or train on what they are sent, and can stop without notice. They are used here for invented files only. Real submissions would need a paid service with suitable data terms.

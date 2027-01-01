@@ -13,13 +13,13 @@ const play = async (inp: Partial<Input>, tries: Any[]) => {
 };
 Deno.test("risk: refuses each kind of bad page", async () => {
   const w = good().worries;
-  const { out, t } = await play({}, [good({ recommendation: "quote" }), good({ worries: [w[0]] }), good({ worries: [{ ...w[0], quote: "Flood damage" }, w[1]] }), good({ reason: "It could cost $9,999,999, or 77% more." }), good({ strengths: [{ text: "Coast is fine.", source_type: "rule", check: "Coast" }] }), good({ worries: [{ ...w[0], source_type: "guidance" }, w[1]], business: "An elderly owner." }), good()]);
-  for (const x of ["must be refer or decline", "must appear as a worry", "quote is not in claims_history.pdf", "9999999", "0.77", "did not pass", "guidance alone", "personal traits"]) ok(t.includes(x), `missing: ${x} in ${t}`);
-  ok(out.summary.worries[0].severity === "serious", "most serious first");
+  const { out, t } = await play({}, [good({ recommendation: "quote" }), good({ reason: "There are no serious worries." }), good({ worries: [{ ...w[0], quote: "Flood damage" }, w[1]] }), good({ reason: "It could cost $9,999,999, or 77% more." }), good({ strengths: [{ text: "Coast is fine.", source_type: "rule", check: "Coast" }] }), good({ worries: [{ ...w[0], source_type: "guidance" }, w[1]], business: "An elderly owner." }), good()]);
+  for (const x of ["must be refer or decline", "says there are no worries", "quote is not in claims_history.pdf", "9999999", "0.77", "did not pass", "guidance alone", "personal traits"]) ok(t.includes(x), `missing: ${x} in ${t}`);
+  ok(out.summary.worries.length === 2 && out.summary.worries.some((p: Any) => p.check === "Coast" && p.text === coast.reason), "the rule result is there once, in its own words");
 });
-Deno.test("risk: a broken limit is always serious, and unconfirmed facts are always mentioned", async () => {
-  const g = good({ recommendation: "decline" }), { out, t } = await play({ result: "outside", unconfirmed: 12, checks: [{ ...coast, outcome: "outside" }, state] }, [{ ...g, worries: [{ ...g.worries[1], severity: "minor" }] }, g]);
-  ok(t.includes("severity is serious"), t); ok(out.summary.unknowns.at(-1).text.startsWith("12 facts"), "unconfirmed");
+Deno.test("risk: a broken limit comes first, and unconfirmed facts are always mentioned", async () => {
+  const { out } = await play({ result: "outside", unconfirmed: 12, checks: [{ ...coast, outcome: "outside" }, state] }, [good({ recommendation: "decline", worries: [good().worries[0]] })]);
+  ok(out.summary.worries[0].check === "Coast" && out.summary.worries[0].severity === "serious", "added by code"); ok(out.summary.unknowns.at(-1).text.startsWith("12 facts"), "unconfirmed");
 });
 Deno.test("risk: never runs on a stopped or unfinished file", async () => { for (const r of ["stopped", "no_result"]) { let failed = false; try { await play({ result: r }, [good()]); } catch { failed = true; } ok(failed, r); } });
 Deno.test("risk: a passed check is not a worry, and a repair needs proof", async () => {
@@ -31,4 +31,8 @@ Deno.test("risk: a passed check is not a worry, and a repair needs proof", async
 Deno.test("risk: a rule cannot be cited for something it does not say", async () => {
   const s = (text: string) => good({ strengths: [{ text, source_type: "rule", check: "State" }] }), { t } = await play({}, [s("The building is masonry."), s("Alcohol is 18% of sales."), good({ reason: "It needs review, even though all rule checks pass." }), good()]);
   ok((t.match(/the State check does not say that/g) ?? []).length === 2, t); ok(t.includes("these did not: Coast"), t);
+});
+Deno.test("risk: woodworking is a business type, not a wood building", async () => {
+  const wood = { check: "Business type", outcome: "review", reason: "Woodworking and furniture needs a senior look" }, w = { text: "Woodworking and furniture needs a senior look.", severity: "moderate", source_type: "rule", check: "Business type" };
+  const { out, t } = await play({ checks: [wood, state] }, [good({ worries: [w] })]); ok(out.summary && !t, t);
 });

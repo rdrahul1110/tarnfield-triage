@@ -3,7 +3,7 @@
 import { numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "risk-3";
+export const PROMPT_VERSION = "risk-4";
 const MAX_STEPS = 10;
 
 export const SYSTEM = `You are the Risk agent for a US commercial insurer. Write a one-page summary that helps an underwriter decide on a submission. A person makes the decision, not you.
@@ -19,14 +19,14 @@ How to work
 What to write
 - business: one or two sentences on what they do, where, and how large the risk is.
 - strengths: up to 4 facts that genuinely lower the risk. Leave it short if there are few. A repair that only the broker mentions is an unknown, not a strength.
-- worries: up to 6, each with a severity of serious, moderate or minor. Every rule result that is not "fits" must appear here with source_type "rule". A check that passed is never a worry.
+- worries: up to 5 that you found in the documents, each with a severity of serious, moderate or minor. Rule results that did not pass are added for you, so do not repeat them. A check that passed is never a worry.
 - unknowns: up to 4 things the file does not show that would change your view. Never list something the file already answers.
 - recommendation: quote, decline or refer. Use only an option you are told is allowed.
 - reason: two or three sentences that weigh the worries against the strengths. Be direct, and say how sure you are. Weigh only points you listed above.
 - questions: up to 3 questions worth asking the broker. Leave it empty if none would change the decision.
 
 Sources
-- Every strength, worry and unknown needs a source. For "document", give the file name and the exact words. For "rule", give the name of the check, and say only what that check says. Anything else, such as a claim or how a building is built, comes from a document. "guidance" is allowed only for unknowns.
+- Every strength, worry and unknown needs a source. A worry always comes from a document. For "document", give the file name and the exact words. For "rule", give the name of the check, and say only what that check says. Anything else, such as a claim or how a building is built, comes from a document. "guidance" is allowed only for unknowns.
 - Something the broker says is a claim, not a fact. Write "the broker says" when nothing in the file proves it.
 - Use only numbers that appear in the file, and only what is in the file. Never use general knowledge about a place, company or person.
 - Never mention or hint at anyone's race, religion, nationality, sex, age, health or family status.
@@ -38,7 +38,7 @@ export const TOOLS = [{ functionDeclarations: [
   { name: "read_document", description: "Open one document and see its contents.", parameters: { type: "OBJECT", properties: { file_name: { type: "STRING" } }, required: ["file_name"] } },
   { name: "save_summary", description: "Save the finished page. This ends the job if there are no problems.", parameters: { type: "OBJECT", properties: {
     business: { type: "STRING" }, strengths: { type: "ARRAY", items: point() },
-    worries: { type: "ARRAY", items: point({ severity: { type: "STRING", enum: ["serious", "moderate", "minor"] } }) },
+    worries: { type: "ARRAY", items: point({ severity: { type: "STRING", enum: ["serious", "moderate", "minor"] } }, ["document"]) },
     unknowns: { type: "ARRAY", items: point({}, ["document", "rule", "guidance"]) },
     recommendation: { type: "STRING", enum: ["quote", "decline", "refer"] }, reason: { type: "STRING" }, questions: { type: "ARRAY", items: { type: "STRING" } },
   }, required: ["business", "strengths", "worries", "unknowns", "recommendation", "reason", "questions"] } },
@@ -72,6 +72,7 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     const out: string[] = [], unread = must.filter((n) => !open.has(n));
     if (unread.length) out.push(`Open ${unread.join(", ")} first`);
     for (const k of ["strengths", "worries", "unknowns", "questions"]) a[k] = asList(a[k]);
+    a.worries = a.worries.filter((p: Any) => p.source_type !== "rule" || !flagged.some((c) => c.check.toLowerCase() === String(p.check ?? "").toLowerCase()));
     const known = numbersIn([inp.facts, inp.guidance, ...inp.checks.map((c) => c.reason), ...inp.gaps.map((g) => g.detail), ...[...open.values()].map((d) => d.text)].join("\n"));
     const words = (where: string, text: unknown) => {
       const s = String(text ?? "").trim(), odd = [...numbersIn(s)].filter((n) => counts(n) && !known.has(n)), bad = s.match(PRIVATE);
@@ -81,7 +82,7 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
       if (bad) out.push(`${where} mentions "${bad[0]}". Leave out personal traits`);
     };
     const source = (where: string, p: Any, guidance = false) => {
-      if (p.source_type === "rule") { const c = inp.checks.find((x) => x.check.toLowerCase() === String(p.check ?? "").toLowerCase()); if (!c) out.push(`${where}: name one of these checks: ${inp.checks.map((x) => x.check).join(", ")}`); else { p.check = c.check; const ok = numbersIn(c.reason), extra = [...numbersIn(String(p.text))].filter((n) => counts(n) && !ok.has(n)); if (extra.length || /masonry|steel|wood|sprinkler/i.test(String(p.text))) out.push(`${where}: the ${c.check} check does not say that. Cite the document that does`); } }
+      if (p.source_type === "rule") { const c = inp.checks.find((x) => x.check.toLowerCase() === String(p.check ?? "").toLowerCase()); if (!c) out.push(`${where}: name one of these checks: ${inp.checks.map((x) => x.check).join(", ")}`); else { p.check = c.check; const ok = numbersIn(c.reason), extra = [...numbersIn(String(p.text))].filter((n) => counts(n) && !ok.has(n)); if (extra.length || /\b(masonry|steel frame|wood frame|sprinkler(s|ed)?)\b/i.test(String(p.text))) out.push(`${where}: the ${c.check} check does not say that. Cite the document that does`); } }
       else if (p.source_type === "guidance") { if (!guidance) out.push(`${where}: guidance alone is not evidence. Cite the file`); }
       else { const d = open.get(String(p.document)); if (!d) out.push(`${where}: open ${p.document ?? "the document"} before quoting it`); else if (!p.quote) out.push(`${where}: give the exact words`); else if (!d.scanned && !quoteFound(p.quote, d.text)) out.push(`${where}: the quote is not in ${p.document}`); }
     };
@@ -93,13 +94,9 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     a.worries.forEach((p: Any, i: number) => { const w = `Worry ${i + 1}`; words(w, p.text); source(w, p); if (!(p.severity in RANK)) out.push(`${w} needs a severity`); if (p.source_type === "rule" && inp.checks.some((c) => c.check === p.check && c.outcome === "fits")) out.push(`${w}: ${p.check} passed, so it is not a worry. Remove it, or cite the document that worries you`); });
     a.unknowns.forEach((p: Any, i: number) => { const w = `Unknown ${i + 1}`; words(w, p.text); source(w, p, true); if (p.source_type === "rule" && inp.checks.some((c) => c.check === p.check && c.outcome === "fits")) out.push(`${w}: ${p.check} passed, so it is not unknown`); });
     a.questions.forEach((q: Any, i: number) => { words(`Question ${i + 1}`, q); if (!String(q).includes("?")) out.push(`Question ${i + 1} must be a question`); });
-    for (const [k, max] of [["strengths", 4], ["worries", 6], ["unknowns", 4], ["questions", 3]] as const) if (a[k].length > max) out.push(`Keep ${k} to ${max}`);
-    // Nothing the rules found may be left out.
-    for (const c of flagged) {
-      const w = a.worries.find((p: Any) => p.source_type === "rule" && p.check === c.check);
-      if (!w) out.push(`The rule result "${c.check}: ${c.reason}" must appear as a worry with source_type rule`);
-      else if (c.outcome === "outside" && w.severity !== "serious") out.push(`${c.check} breaks a limit, so its severity is serious`);
-    }
+    for (const [k, max] of [["strengths", 4], ["worries", 5], ["unknowns", 4], ["questions", 3]] as const) if (a[k].length > max) out.push(`Keep ${k} to ${max}`);
+    if (new Set(a.strengths.map((p: Any) => String(p.text).toLowerCase())).size < a.strengths.length) out.push("Two strengths say the same thing. Remove one");
+    if (/\bno (\w+ )?(worries|concerns)\b/i.test(a.reason) && a.worries.length + flagged.length) out.push("reason says there are no worries, but the page lists some");
     if (!allowed.includes(a.recommendation)) out.push(`The rules say ${inp.result}, so the recommendation must be ${allowed.join(" or ")}`);
     if (inp.result === "fits" && a.recommendation === "refer" && !a.worries.some((p: Any) => p.severity === "serious")) out.push("Every limit passed. To recommend refer, list the serious worry behind it with its source. Otherwise recommend quote");
     return out;
@@ -123,8 +120,10 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     const problems = check(a);
     await log("save_summary", { problems });
     if (problems.length) { if (++tries > 6) throw new Error(`Could not finish: ${problems.slice(0, 4).join("; ")}`); return { out: { saved: false, problems } }; }
+    // Added by code, so nothing the rules found can be left out or reworded.
+    a.worries.push(...flagged.map((c) => ({ text: c.reason, severity: c.outcome === "outside" ? "serious" : "moderate", source_type: "rule", check: c.check })));
+    for (const p of [...a.strengths, ...a.worries, ...a.unknowns]) { if (p.source_type === "document") delete p.check; else { delete p.document; delete p.quote; } }
     a.worries.sort((x: Any, y: Any) => RANK[x.severity] - RANK[y.severity]);
-    // Added by code, so it can never be forgotten.
     if (inp.unconfirmed) a.unknowns.push({ text: `${inp.unconfirmed} ${inp.unconfirmed === 1 ? "fact still needs" : "facts still need"} a person to confirm, for example because of a scan.`, source_type: "system" });
     summary = a;
     return { out: { saved: true }, done: true };
