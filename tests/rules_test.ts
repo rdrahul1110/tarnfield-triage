@@ -69,3 +69,13 @@ Deno.test("sanctions names: order, initials and small slips match, different peo
 });
 Deno.test("same closing time written two ways is not a conflict", () => eq(run([...set(clean(), "closing_time", "18:00:00"), g("closing_time", "6 pm", "covering_note.pdf")]).gaps.length, 0, "gaps"));
 Deno.test("same facts always give the same answer", () => eq(run(clean()), run(clean()), "repeat"));
+Deno.test("a schedule in thousands is spotted, and its real size is used", () => {
+  const f = set(set(set(clean(), "insured_value", 15000, 1), "insured_value", 2000, 2), "insured_value", 1000, 3).map((x) => x.field === "total_insured_value" ? { ...x, value: "18000000" } : x);
+  const a = run(f); eq(outcome(a, "Largest building"), "review", "a $15M building must not pass as $15,000"); eq(a.figures.total_value, 18_000_000, "total"); eq(a.gaps[0].item, "Building values", "asks");
+});
+Deno.test("a value too low to be real never passes", () => { const a = run(set(clean(), "insured_value", 8500, 1).filter((x) => x.field !== "total_insured_value")); eq([a.result, a.status], ["no_result", "incomplete"], "low value"); });
+Deno.test("volume: a month of 1,200 files", () => {
+  const t0 = performance.now(), out = Array.from({ length: 1200 }, (_, i) => run(facts(key[i % key.length]).map((f) => f.field === "start_date" ? { ...f, value: `2027-0${1 + i % 9}-1${i % 10}` } : f)));
+  const ranked = out.filter((a) => a.queue === "ranked").sort((x, y) => y.total_points! - x.total_points!); const ms = Math.round(performance.now() - t0);
+  eq(out.length, 1200, "all done"); eq(ranked[0].total_points! >= ranked.at(-1)!.total_points!, true, "sorted"); console.log(`1,200 files judged and ranked in ${ms} ms`);
+});

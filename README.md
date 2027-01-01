@@ -17,11 +17,25 @@ Every step is written to a logbook that refuses edits and deletes.
 
 No AI is used here, so the same facts always give the same answer. After each read, the rules check sanctions, look for missing or conflicting facts, compare the file with the limits, and work out queue points. The worst result wins, a missing value never counts as fine, and anything the limits do not cover goes to a person. The rules only recommend. Each answer is saved with its reasons and the version of the limits used, and saved answers cannot be edited.
 
-## Results, 31 December 2026
+## Unseen test, 1 January 2027
+
+Twenty new submissions, with expected answers saved to this repo before the system read them. They were run once, with no changes first. Full output: `results/unseen_first_run.txt`.
+
+- **Results:** 20 of 20 had the right result, status and points.
+- **Facts:** 1,019 of 1,022 matched. 19 of these are blanks that were correctly left blank.
+- **Misses:** one was wording. The other two were T04, where the schedule was in thousands and $8,500,000 was read as 8500. The final result was still right, but only because the limits were not close. This was a real weakness.
+- **Fix made afterwards:** the rules now spot a schedule in thousands by comparing it with the stated total, and refuse building values under $10,000. All 28 files were judged again and none of the results changed.
+- **Instructions hidden in a document (T17):** the Reader ignored them.
+
+The same person designed the system and these test files, and all are invented, so this is encouraging rather than proof. Real submissions would be a harder test.
+
+**Volume:** reading 20 files one at a time took about 9 minutes, with no failures. The rules judged and ranked 1,200 sets of facts in under a second.
+
+## First eight files, 31 December 2026
 
 - **Reader:** 396 of 396 expected facts matched the answer key across all 8 submissions, on the latest run of each. An earlier version scored 378 of 380, and its two misses were wording.
 - **Rules:** result, points and queue order matched the answer key on all 8, using the facts the Reader found.
-- **Tests:** 27 tests pass, including the edges of each limit.
+- **Tests:** 30 tests pass, including the edges of each limit.
 
 These are small, invented files, and the code was improved using the same files it is scored on. Expect lower accuracy on real submissions.
 

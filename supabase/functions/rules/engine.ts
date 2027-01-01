@@ -1,6 +1,6 @@
 // The fixed rules. No AI here: the same facts always give the same answer.
 // Limits come from the database, so they can change without changing this code.
-export const ENGINE_VERSION = "rules-1";
+export const ENGINE_VERSION = "rules-2";
 
 export type Fact = { grp: string; item_no: number; field: string; value: string | null; document: string; needs_check: boolean };
 type Band = { fits_max: number; review_max: number };
@@ -18,7 +18,7 @@ type Row = Record<string, string | null>;
 const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const list = (a: string[]) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`;
-const file = (d: string) => ({ "application.pdf": "The application", "covering_note.pdf": "The covering note", "claims_history.pdf": "The claims history" } as Record<string, string>)[d] ?? "The schedule";
+const file = (d: string) => d === "application.pdf" ? "The application" : `The ${d.replace(/\.\w+$/, "").replaceAll("_", " ") || "file"}`;
 const words = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ,]/g, "").split(/[ ,]+/).filter((w) => w.length > 1);
 const yearsBefore = (d: string, n: number) => `${Number(d.slice(0, 4)) - n}${d.slice(4)}`;
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
@@ -96,7 +96,17 @@ export function assess(inp: Input) {
 
   // 4. Values. If the documents disagree, the higher total counts until the broker confirms.
   const stated = said("total_insured_value").map((f) => Number(f.value));
-  const values = locations.map((l) => l.insured_value ? Number(l.insured_value) : null);
+  let values = locations.map((l) => l.insured_value ? Number(l.insured_value) : null);
+  const raw = values.reduce((a: number, b) => a + (b ?? 0), 0);
+  if (needsValues && raw > 0 && values.every((v) => v !== null) && stated.some((s) => Math.abs(s - raw * 1000) <= raw * 10)) {
+    // Some schedules are written in thousands. The stated total gives it away.
+    values = values.map((v) => v! * 1000);
+    conflict("Building values", `The schedule seems to be in thousands of dollars: the buildings add up to ${usd(raw)}, but the documents say ${usd(raw * 1000)}. They are treated as thousands until someone confirms`);
+  } else if (needsValues) {
+    // A building worth a few thousand dollars is almost certainly a misread value, so never let it pass a limit.
+    const low = values.map((v, i) => v !== null && v < 10_000 ? `${place(locations[i], i)} (${usd(v)})` : "").filter(Boolean);
+    if (low.length) { missing("Believable building values", `These values look too low to be real: ${list(low)}`); values = values.map((v) => v !== null && v < 10_000 ? null : v); }
+  }
   const allValues = values.length > 0 && values.every((v) => v !== null);
   let total: number | null = null;
   if (needsValues) {
