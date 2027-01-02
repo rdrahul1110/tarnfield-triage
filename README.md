@@ -2,7 +2,7 @@
 
 Submission intake and underwriting triage for Tarnfield Commercial Insurance, a fictional US insurer. Agents prepare each submission. A person makes every decision to quote, decline or refer.
 
-**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent works. Its latest version is still being re-tested. The decision step and screens come next.
+**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent works. Its latest version is still being re-tested. The decision step works in tests. The screens come next.
 
 ## How the Reader agent works
 
@@ -51,6 +51,21 @@ Tested on 2 January 2027, with expected answers committed first:
 
 The waiting line runs the Reader and Risk agents one at a time. If the free daily limit runs out, a file waits an hour and keeps its three tries.
 
+## How decisions work
+
+- **Who decides:** a file inside every limit can be quoted by any underwriter. A file over a review limit needs a senior underwriter. A file outside the limits needs the Chief Underwriting Officer, and is marked as an exception. Anyone at underwriter level can decline.
+- **Reasons:** every decision needs one. If it differs from the recommendation, the person must also say why.
+- **Blocked until ready:** a quote is refused while something is missing, a broker question is unanswered, a change is unconfirmed, or facts from a scan have not been checked by a person.
+- **The record:** each decision keeps a copy of the documents, facts, rule results, limits version, recommendation and AI model used. It cannot be edited. A wrong click is undone by reopening the file, and both steps stay in the record.
+- **Referrals:** a referred file can only be decided by someone at that level or above.
+- **Compliance:** only Compliance can clear or block a possible sanctions match. Other staff see that the file is with Compliance, but not why. Clearing a match skips only that exact person and list entry.
+- **Policy system:** `policy_system` is a stand-in. After a quote or decline it receives the checked details, so nobody types them again.
+- **If the AI is down**, a person can still decide.
+
+**Logbook fix, 2 January 2027:** a new check showed that entries written in the same instant could be linked in the wrong order. No line had been changed. New entries are now numbered strictly in turn, and all older lines are sealed together. The check cannot tell if the very last lines are removed, so a real version should also copy the newest seal somewhere else.
+
+Database tests: `tests/database/run.sh` builds everything on a local Postgres and checks who may do what.
+
 ## Correction, 1 January 2027
 
 T20 has no coast distance on file. The guide says to treat that as missing, but both the rules and the answer key called the file complete. Both were fixed after the unseen test, so T20's original 'correct' result was wrong by our own guide.
@@ -73,7 +88,7 @@ The same person designed the system and these test files, and all are invented, 
 
 - **Reader:** 396 of 396 expected facts matched the answer key across all 8 submissions, on the latest run of each. An earlier version scored 378 of 380, and its two misses were wording.
 - **Rules:** result, points and queue order matched the answer key on all 8, using the facts the Reader found.
-- **Tests:** 48 tests pass, including the edges of each limit.
+- **Tests:** 49 tests pass, including the edges of each limit.
 
 These are small, invented files, and the code was improved using the same files it is scored on. Expect lower accuracy on real submissions.
 
@@ -102,5 +117,7 @@ Models: `gemini-3.5-flash-lite` is the main model. `nvidia/nemotron-3.5-super-vl
 - The demo pretends today is 4 January 2027, so queue points stay the same. Delete `demo_date` in `app_settings` to use the real date.
 - Assistants need help choosing what to work on first. The brief does not say this.
 - The guidance notes for each type of business are short and invented. Tarnfield would replace them with its own manual.
+- Visitors choose which member of staff to be, without a password, so reviewers can try every role. A real version would use Tarnfield's own login.
+- Who may quote, decline and refer is our assumption.
 - Scanned documents have no text for code to check, so a person confirms facts read from them.
 - Free AI services may keep or train on what they are sent, and can stop without notice. They are used here for invented files only. Real submissions would need a paid service with suitable data terms.
