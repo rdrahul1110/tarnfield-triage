@@ -1,4 +1,4 @@
-import { type Input, runRisk } from "../supabase/functions/risk/agent.ts";
+import { type Input, onlyRepeats, runRisk } from "../supabase/functions/risk/agent.ts";
 import type { Any } from "../supabase/functions/_shared/agent_loop.ts";
 const dir = new URL("../samples/submissions/", import.meta.url).pathname;
 const load = (s: string) => [...Deno.readDirSync(dir + s)].map((f) => ({ id: f.name, file_name: f.name, mime_type: "", bytes: Deno.readFileSync(`${dir}${s}/${f.name}`) }));
@@ -35,4 +35,9 @@ Deno.test("risk: a rule cannot be cited for something it does not say", async ()
 Deno.test("risk: woodworking is a business type, not a wood building", async () => {
   const wood = { check: "Business type", outcome: "review", reason: "Woodworking and furniture needs a senior look" }, w = { text: "Woodworking and furniture needs a senior look.", severity: "moderate", source_type: "rule", check: "Business type" };
   const { out, t } = await play({ checks: [wood, state] }, [good({ worries: [w] })]); ok(out.summary && !t, t);
+});
+Deno.test("risk: a worry that only repeats a rule is dropped, and one with more to say is kept", () => {
+  const count = "The number of claims in 5 years is 6, over the 4 maximum. 1 older claim(s) not counted", cost = "The cost of claims in 5 years is $742,000, over the $500,000 maximum", near = "Close to a hurricane coast: Mount Pleasant (4 miles)";
+  ok(onlyRepeats("There are 6 claims within the 5-year period.", count) && onlyRepeats("The total cost of claims is $742,000.", cost) && onlyRepeats("Location 1 is close to the hurricane coast in Mount Pleasant.", near), "repeats");
+  ok(!onlyRepeats("All 6 claims were slips at Naperville.", count) && !onlyRepeats("Two fires cost $598,400.", cost) && !onlyRepeats("Mount Pleasant had wind damage in 2024.", near) && !onlyRepeats("There are 7 claims in 5 years.", count), "says more");
 });

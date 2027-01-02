@@ -2,7 +2,7 @@
 
 Submission intake and underwriting triage for Tarnfield Commercial Insurance, a fictional US insurer. Agents prepare each submission. A person makes every decision to quote, decline or refer.
 
-**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent works. Its latest version is still being re-tested. The decision step works in tests. The screens are built on sample data and are not connected to the backend yet.
+**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent works. The decision step works in tests. The screens are built on sample data and are not connected to the backend yet.
 
 ## How the Reader agent works
 
@@ -46,6 +46,8 @@ Tested on 2 January 2027, with expected answers committed first:
 
 - **First run, 12 files:** the right action on 11. It referred S02, where we expected a quote. Its wording also had faults, listed in `results/risk_first_run.md`.
 - **After fixes, 15 files new to this agent:** the 14 that finished matched. T10 hit a free service limit, and matched when it ran again after more changes.
+- **Re-test of six files with the new version:** all six matched: S03, S04, S05, T01, T15 and T17. We had seen these files before, so this is not a blind test. A later small change, which removes worries that only repeat a limit, was checked on S04 and S05.
+- **Known limit:** code checks that a quote is really in the document, not that it proves the point. In one run, S04's point about sprinklers quoted "Number of locations 3". The point was true, but the quote did not show it.
 - **The instructions hidden in T17** were ignored.
 - **A fault we caused:** a new check confused "woodworking" with a wood building and blocked S05 three times. It is fixed and has its own test.
 
