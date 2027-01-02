@@ -1,6 +1,6 @@
 // The fixed rules. No AI here: the same facts always give the same answer.
 // Limits come from the database, so they can change without changing this code.
-export const ENGINE_VERSION = "rules-3";
+export const ENGINE_VERSION = "rules-4";
 
 export type Fact = { grp: string; item_no: number; field: string; value: string | null; document: string; needs_check: boolean };
 // A correction that a person has confirmed, for example from a broker's reply.
@@ -11,7 +11,7 @@ export type Rules = {
   limits: { total_value: Band; largest_building: Band; claims_count_5y: Band; claims_cost_5y: Band; alcohol_share: Band; coast_miles: { review_at_or_below: number } };
   queue_points: Record<string, number>;
 };
-export type Input = { facts: Fact[]; rules: Rules; received_on: string; today: string; sanctions: { name: string }[]; coast: (address: string, zip: string) => number | null };
+export type Input = { facts: Fact[]; rules: Rules; received_on: string; today: string; sanctions: { name: string }[]; cleared?: { given: string; listed: string }[]; coast: (address: string, zip: string) => number | null };
 type Outcome = "fits" | "review" | "outside" | "unknown";
 export type Check = { check: string; outcome: Outcome; reason: string };
 export type Gap = { kind: "missing" | "conflict"; item: string; detail: string };
@@ -76,7 +76,9 @@ export function assess(inp: Input) {
   // 1. Sanctions
   const people = [...said("owners").flatMap((f) => f.value!.split(/,|;|&|\band\b/)), ...said("business_name").map((f) => f.value!)].map((s) => s.trim()).filter(Boolean);
   const hits = people.flatMap((p) => inp.sanctions.filter((s) => namesMatch(s.name, p)).map((s) => ({ given: p, listed: s.name })));
-  const sanctions_hits = hits.filter((h, i) => hits.findIndex((x) => x.given === h.given && x.listed === h.listed) === i);
+  // A match Compliance has cleared is skipped, but only for that exact person and that exact entry.
+  const cleared = (h: { given: string; listed: string }) => (inp.cleared ?? []).some((c) => c.given === h.given && c.listed === h.listed);
+  const sanctions_hits = hits.filter((h, i) => !cleared(h) && hits.findIndex((x) => x.given === h.given && x.listed === h.listed) === i);
 
   // 2. Required items
   for (const [f, label] of [["business_name", "Legal business name"], ["owners", "Owners"], ["description", "Business description"], ["cover_wanted", "Cover wanted"], ["start_date", "Cover start date"]]) if (!one(f)) missing(label, `${label} is not stated in any document`);

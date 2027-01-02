@@ -19,10 +19,13 @@ Deno.serve(async (req) => {
     const facts = applyUpdates(read, updates);
     const set = must(await db.from("rule_sets").select("version, rules").eq("active", true).single())!;
     const sanctions = must(await db.from("sanctions_list").select("name"))!;
+    // Matches Compliance has cleared, unless it blocked the file afterwards.
+    const reviews = must(await db.from("compliance_reviews").select("outcome, matches").eq("submission_id", sub.id).order("created_at"))!;
+    const cleared = reviews.slice(reviews.findLastIndex((r) => r.outcome === "blocked") + 1).flatMap((r) => r.matches);
     const coast = new Map(must(await db.from("coast_distance").select("address, zip, miles"))!.map((c) => [squash(c.address + c.zip), Number(c.miles)]));
     const setting = must(await db.from("app_settings").select("value").eq("name", "demo_date").maybeSingle());
     const today = setting?.value ?? new Date().toISOString().slice(0, 10);
-    const a = assess({ facts, rules: set.rules, received_on: sub.received_on, today, sanctions, coast: (address, zip) => coast.get(squash(address + zip)) ?? null });
+    const a = assess({ facts, rules: set.rules, received_on: sub.received_on, today, sanctions, cleared, coast: (address, zip) => coast.get(squash(address + zip)) ?? null });
     const saved = must(await db.from("assessments").insert({ ...a, submission_id: sub.id, run_id: run.id, rule_version: set.version, engine_version: ENGINE_VERSION, assessed_as_of: today }).select("id").single())!;
     must(await db.from("logbook").insert({ submission_id: sub.id, actor_type: "rule", actor: ENGINE_VERSION, action: "assessed", detail: { assessment_id: saved.id, rule_version: set.version, status: a.status, result: a.result, total_points: a.total_points, reasons: a.checks.filter((c) => c.outcome !== "fits").map((c) => c.reason) } }));
     return reply({ id: saved.id, status: a.status, result: a.result, points: a.total_points });

@@ -11,11 +11,11 @@ Deno.serve(async (req) => {
   const sub = await db.from("submissions").select("id").eq("id", String(submission_id)).maybeSingle();
   if (!sub.data) return reply({ error: "No such submission" }, 404);
   const run = must(await db.from("agent_runs").insert({ submission_id, agent: "reader", model: "not chosen yet", prompt_version: PROMPT_VERSION }).select("id").single())!;
-  EdgeRuntime.waitUntil(work(submission_id, run.id, req.headers.get("x-run-token")!));
+  EdgeRuntime.waitUntil(work(submission_id, run.id));
   return reply({ run_id: run.id }, 202);
 });
 
-async function work(submission_id: string, run_id: string, token: string) {
+async function work(submission_id: string, run_id: string) {
   const log = async (action: string, detail: Record<string, unknown>) => {
     must(await db.from("logbook").insert({ submission_id, actor_type: "agent", actor: "reader", action, detail: { run_id, ...detail } }));
   };
@@ -38,8 +38,8 @@ async function work(submission_id: string, run_id: string, token: string) {
     must(await db.from("submissions").update({ status: toCheck ? "needs_check" : "read", business_name: name }).eq("id", submission_id));
     await log("finished", { facts: out.facts.length, to_check: toCheck, steps: out.steps });
     // New facts mean the rules must run again.
-    const r = await callRules(token, submission_id);
-    if (!r.ok) await log("rules_not_run", { status: r.status });
+    const r = await callRules(submission_id);
+    if (!r.id) await log("rules_not_run", { error: r.error });
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     await db.from("agent_runs").update({ status: "failed", error, finished_at: new Date().toISOString() }).eq("id", run_id);

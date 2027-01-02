@@ -1,5 +1,5 @@
 // Runs the Checker agent and records what people do with its work. Nothing here sends a real email.
-import { aiChoices, allowed, callRules, db, must, reply } from "../_shared/setup.ts";
+import { aiChoices, allowed, callRules, CORS, db, must, reply, signedIn } from "../_shared/setup.ts";
 import { type Any, type Log, withBackup } from "../_shared/agent_loop.ts";
 import { compose, type Job, JOBS, PROMPT_VERSION, runChecker, type Input } from "./agent.ts";
 
@@ -7,8 +7,11 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const OPEN = ["draft", "sent"];
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return reply({ error: "Use POST" }, 405);
-  if (!(await allowed(req))) return reply({ error: "Not allowed" }, 401);
+  const inside = await allowed(req), who = inside ? null : await signedIn(req).catch(() => null);
+  if (!inside && !who) return reply({ error: "Choose who you are first" }, 401);
+  if (who?.role === "compliance") return reply({ error: "An assistant or underwriter works with the broker" }, 403);
   const b: Any = await req.json().catch(() => ({})), id = String(b.submission_id ?? "");
   try {
     const sub = must(await db.from("submissions").select("id, business_name").eq("id", id).maybeSingle());
@@ -20,7 +23,9 @@ Deno.serve(async (req) => {
       await note(id, "system", "checker", "refused", { action: b.action, reason: "Possible sanctions match" });
       return reply({ error: "This file is with Compliance, so nobody may contact the broker about it" }, 409);
     }
-    const person = String(b.person ?? "").trim();
+    const person = who?.name ?? String(b.person ?? "").trim();
+    const last = must(await db.from("decisions").select("action, person").eq("submission_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle());
+    if (["quote", "decline"].includes(last?.action)) return reply({ error: `${last!.person} has already decided this file. Reopen it first` }, 409);
     if (b.action !== "check" && !person) return reply({ error: "Say which person is doing this" }, 400);
 
     if (b.action === "check") {
@@ -60,7 +65,7 @@ Deno.serve(async (req) => {
       const done = must(await db.from("fact_updates").update({ status, decided_by: person, decided_at: new Date().toISOString() }).eq("submission_id", id).eq("status", "proposed").in("id", ids).select("grp, item_no, field, value"))!;
       if (!done.length) return reply({ error: "None of those changes are waiting for a decision" }, 409);
       await note(id, "person", person, `changes_${status}`, { changes: done });
-      return reply({ [status]: done.length, rules: status === "confirmed" ? await (await callRules(req, id)).json() : null });
+      return reply({ [status]: done.length, rules: status === "confirmed" ? await callRules(id) : null });
     }
     if (b.action === "correct") {
       // A person fixes a fact directly, for example after looking something up.
@@ -68,7 +73,7 @@ Deno.serve(async (req) => {
       if (!rows.length || rows.some((r: Any) => !r.quote)) return reply({ error: "Every correction needs a reason" }, 400);
       must(await db.from("fact_updates").insert(rows));
       await note(id, "person", person, "facts_corrected", { changes: rows.map((r: Any) => ({ grp: r.grp, item_no: r.item_no, field: r.field, value: r.value, why: r.quote })) });
-      return reply({ corrected: rows.length, rules: await (await callRules(req, id)).json() });
+      return reply({ corrected: rows.length, rules: await callRules(id) });
     }
     if (b.action === "close_question" || b.action === "reopen_question") {
       if (!b.reason) return reply({ error: "Give a reason" }, 400);

@@ -86,3 +86,7 @@ Deno.test("confirmed answers change the result, and the original facts are untou
   const high = run(applyUpdates(s6, [u("alcohol_sold", "yes"), u("closing_time", "2 am"), u("alcohol_share", "0.6")])); eq(high.result, "outside", "60%"); eq(JSON.stringify(s6), before, "originals");
 });
 Deno.test("a building the broker removes is left out of the sums", () => { const a = run(applyUpdates(facts(key[2]), [{ grp: "location", item_no: 5, field: "removed", value: "yes", source: "r" }])); eq([a.figures.total_value, a.result, a.gaps.length], [24_000_000, "fits", 0], "without Asheville"); });
+Deno.test("a cleared sanctions match is skipped, but only for that exact person", () => {
+  const s07 = facts(key.find((k: Any) => k.id === "S07")), [hit] = run(s07).sanctions_hits;
+  eq(run(s07, { cleared: [hit] }).result === "stopped", false, "cleared"); eq(run(s07, { cleared: [{ ...hit, given: "Someone Else" }] }).result, "stopped", "another person");
+});
