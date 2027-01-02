@@ -19,7 +19,7 @@ Deno.test("risk: refuses each kind of bad page", async () => {
 });
 Deno.test("risk: a broken limit comes first, and unconfirmed facts are always mentioned", async () => {
   const { out } = await play({ result: "outside", unconfirmed: 12, checks: [{ ...coast, outcome: "outside" }, state] }, [good({ recommendation: "decline", worries: [good().worries[0]] })]);
-  ok(out.summary.worries[0].check === "Coast" && out.summary.worries[0].severity === "serious", "added by code"); ok(out.summary.unknowns.at(-1).text.startsWith("12 facts"), "unconfirmed");
+  ok(out.summary.worries[0].check === "Coast" && out.summary.worries[0].severity === "serious", "added by code"); ok(out.summary.unknowns.at(-1).text.includes("12 facts"), "unconfirmed");
 });
 Deno.test("risk: never runs on a stopped or unfinished file", async () => { for (const r of ["stopped", "no_result"]) { let failed = false; try { await play({ result: r }, [good()]); } catch { failed = true; } ok(failed, r); } });
 Deno.test("risk: a passed check is not a worry, and a repair needs proof", async () => {

@@ -1,6 +1,7 @@
 // Runs the fixed rules on the latest facts and saves the answer. Earlier answers are kept.
 import { allowed, callRules, db, must, reply } from "../_shared/setup.ts";
-import { applyUpdates, assess, building, ENGINE_VERSION, type Fact, type Other, type Update } from "./engine.ts";
+import { currentFacts } from "../_shared/current_facts.ts";
+import { assess, building, ENGINE_VERSION, type Other } from "./engine.ts";
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -30,11 +31,7 @@ Deno.serve(async (req) => {
     if (!sub) return reply({ error: "No such submission" }, 404);
     const run = must(await db.from("agent_runs").select("id").eq("submission_id", sub.id).eq("agent", "reader").eq("status", "done").order("started_at", { ascending: false }).limit(1).maybeSingle());
     if (!run) return reply({ error: "This submission has not been read yet" }, 409);
-    // deno-lint-ignore no-explicit-any
-    const rows = must(await db.from("facts").select("grp, item_no, field, value, needs_check, documents(file_name)").eq("run_id", run.id)) as any[];
-    const read: Fact[] = rows.map((f) => ({ ...f, document: f.documents?.file_name ?? "" }));
-    const updates = must(await db.from("fact_updates").select("grp, item_no, field, value, source").eq("submission_id", sub.id).eq("status", "confirmed").order("decided_at").order("id")) as Update[];
-    const facts = applyUpdates(read, updates);
+    const facts = await currentFacts(sub.id, run.id);
     const set = must(await db.from("rule_sets").select("version, rules").eq("active", true).single())!;
     const sanctions = must(await db.from("sanctions_list").select("name"))!;
     // Matches Compliance has cleared, unless it blocked the file afterwards.

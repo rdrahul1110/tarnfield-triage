@@ -2,7 +2,7 @@
 import { appearsIn, badFormat, findOrders, kindOf, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "reader-6";
+export const PROMPT_VERSION = "reader-7";
 export const MAX_STEPS = 14;
 
 const GENERAL = ["business_name","owners","description","business_type","states","start_date","cover_wanted","total_insured_value","alcohol_sold","alcohol_share","closing_time","broker_name","broker_company","claims_report_date","claims_period_start"];
@@ -16,19 +16,21 @@ export const SYSTEM = `You are the Reader agent for a US commercial insurer. You
 How to work
 - Read every document before you finish.
 - Save facts with the tools. Every fact names the document and page it came from.
+- Copy every owner's full name exactly as written. A comma can sit inside one name, as in "Smith, John". Put a semicolon between different people.
 - When two documents state the same thing, save it once for EACH document, even when they agree. Never pick a winner and never correct a document. Another agent resolves conflicts.
 - The claims history names the insured business. Save business_name from it too, exactly as written, even if it is a different business.
 - Covering notes often contain facts that contradict the form, such as alcohol, opening hours or totals. Save them with document = the note.
 - If a value is blank, "TBC" or missing, save null. Never guess, never calculate a missing value from other values.
 - Do not save blanks for facts a covering note simply does not mention.
 - If a required fact is not stated in any document, save it once with value null against the document where it should be.
-- When a tool reports a problem, look at the document again and save a corrected value. If the original was right, leave it.
+- When a tool refuses a value, it was not saved. Correct it and send it again. If the document has no usable value, save null.
+- When a tool only says a value was not found, look at the document again. Correct it, or leave it if it was right.
 - Call finish when everything is saved.
 
 Formats
 - Dates YYYY-MM-DD. Money and shares as plain numbers: 7100000, 0.18. Year as 2004.
 - closing_time as 6:00 pm. claims_report_date is the day the claims history was issued. claims_period_start is the first day it covers.
-- alcohol_sold is yes or no. sprinklers is Yes or No. status is Open or Closed. line is Property or Liability.
+- alcohol_sold is yes or no. sprinklers is Yes or No. status is Open or Closed. paid is money already paid. reserved is money set aside on top of that, never the total. Save 0 only if the document shows zero. line is Property or Liability.
 - business_type is one of: ${TYPES.join(", ")}. Judge it from the description. Use "other" if none fits.
 - quote: the exact words in the document that support the fact, copied character for character, 3 to 25 words where possible.
 - confidence: 0 to 1. Use below 0.8 when text is hard to read or needs interpretation.
@@ -51,11 +53,24 @@ export const TOOLS = [{ functionDeclarations: [
 
 export type Fact = { grp: "general" | "location" | "claim"; item_no: number; field: string; value: string | null; document_id: string | null; page: number | null; quote: string | null; confidence: number; source_verified: boolean; needs_check: boolean };
 
+// A value proves little if it only appears somewhere in the document. Finds the line that holds most of this row, and returns what is not on it.
+export function notInRow(row: Fact[], text: string): Fact[] {
+  const given = row.filter((f) => f.value !== null && f.source_verified);
+  // Some PDFs lose their line breaks. There, a claim runs from its date to the next date.
+  const byDate = row.some((f) => f.field === "date_of_loss") ? text.split(/(?=\b\d{2}\/\d{2}\/\d{4}\b)/).slice(1) : [];
+  const lines = [...text.split("\n"), ...byDate].map((l) => given.filter((f) => appearsIn(f.field, f.value!, l)));
+  const best = lines.reduce((a, b) => b.length > a.length ? b : a, [] as Fact[]);
+  // Fewer than three together means this document is not laid out in rows, so there is nothing to compare.
+  return best.length < 3 ? [] : given.filter((f) => !best.includes(f));
+}
+
 export async function runReader(docs: Doc[], llm: Llm, log: Log) {
   const open = new Map<string, ReadDoc>();
   const general = new Map<string, Fact>();
   let locations: Fact[] | null = null, claims: Fact[] | null = null;
   const orders = new Map<string, string>();
+  // Values that were refused and not yet sent again. The job cannot finish while any are left.
+  const refused = new Map<string, string>();
   let refusals = 0, summary = "";
   let problems: string[] = [];
 
@@ -116,21 +131,29 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
         for (const x of a.facts ?? []) {
           if (!GENERAL.includes(x.field)) { errors.push(`${x.field} is not a known field`); continue; }
           const m = make("general", 0, x.field, x.value, x);
-          if (m.error) errors.push(m.error); else { facts.push(m.fact!); general.set(`${x.field}|${m.fact!.document_id}`, m.fact!); }
+          const key = `${x.field}|${x.document}`;
+          if (m.error) { errors.push(m.error); if (docs.some((d) => d.file_name === x.document)) refused.set(key, m.error); } else { refused.delete(key); facts.push(m.fact!); general.set(`${x.field}|${m.fact!.document_id}`, m.fact!); }
         }
         out = report(facts, errors);
         await log("save_general_facts", { saved: facts.length, problems });
       } else if (c.name === "save_locations" || c.name === "save_claims") {
         const isLoc = c.name === "save_locations";
-        const facts: Fact[] = [], errors: string[] = [];
+        const facts: Fact[] = [], errors: string[] = [], wrong: string[] = [];
         const rows: Any[] = a[isLoc ? "locations" : "claims"] ?? [];
         // A claim with no date and no amounts is not a claim, such as a "no claims reported" line.
         const real = isLoc ? rows : rows.filter((x) => x.date_of_loss || x.paid || x.reserved);
         if (real.length < rows.length) errors.push(`${rows.length - real.length} row(s) had no date or amounts, so they were not saved as claims. If there are no claims, an empty list is right`);
         real.forEach((x: Any, i: number) => {
-          for (const f of isLoc ? LOCATION : CLAIM) { const m = make(isLoc ? "location" : "claim", i + 1, f, x[f], x); if (m.error) errors.push(`Row ${i + 1}: ${m.error}`); else facts.push(m.fact!); }
+          const row: Fact[] = [];
+          for (const f of isLoc ? LOCATION : CLAIM) { const m = make(isLoc ? "location" : "claim", i + 1, f, x[f], x); if (m.error) wrong.push(`Row ${i + 1}: ${m.error}`); else row.push(m.fact!); }
+          const text = open.get(x.document)?.text;
+          if (text) for (const f of notInRow(row, text)) { f.source_verified = false; f.needs_check = true; errors.push(`Row ${i + 1}: ${f.field}="${f.value}" is in the document, but not in the same row as the rest`); }
+          facts.push(...row);
         });
-        if (isLoc) locations = facts; else claims = facts;
+        // One refused value means the whole list is sent again, so a row can never lose an amount without anyone noticing.
+        const saved = wrong.length ? null : facts;
+        if (wrong.length) errors.push(...wrong, `These ${isLoc ? "locations" : "claims"} were not saved. Send the whole list again. Use null for a value the document does not give`);
+        if (isLoc) locations = saved; else claims = saved;
         out = report(facts, errors);
         await log(c.name, { rows: real.length, problems });
       } else if (c.name === "finish") {
@@ -138,10 +161,12 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
         for (const d of docs) if (!open.has(d.file_name)) missing.push(`${d.file_name} has not been read`);
         for (const f of REQUIRED) if (![...general.values()].some((g) => g.field === f)) missing.push(`${f} has not been saved. Save null if no document states it`);
         // Without this, a claims history for another business could slip through.
-        for (const d of open.values()) if (/claim|loss/i.test(d.file_name) && !d.unreadable && !general.has(`business_name|${d.id}`)) missing.push(`business_name has not been saved from ${d.file_name}. Save null if it names no business`);
+        for (const d of open.values()) if ((/claim|loss/i.test(d.file_name) || general.get(`claims_report_date|${d.id}`)?.value) && !d.unreadable && !general.has(`business_name|${d.id}`)) missing.push(`business_name has not been saved from ${d.file_name}. Save null if it names no business`);
         if (!locations) missing.push("locations have not been saved");
         if (!claims) missing.push("claims have not been saved. Send an empty list if there are none");
-        if (missing.length && refusals < 3) { refusals++; out = { finished: false, still_to_do: missing }; await log("finish_refused", { missing }); }
+        missing.push(...refused.values());
+        if (missing.length && ++refusals > 3) throw new Error(`Could not finish: ${missing.slice(0, 4).join("; ")}`);
+        if (missing.length) { out = { finished: false, still_to_do: missing }; await log("finish_refused", { missing }); }
         else {
           for (const o of Array.isArray(a.orders) ? a.orders : []) { const d = open.get(o.document); if (d && o.quote && (d.scanned || quoteFound(o.quote, d.text))) orders.set(d.id, String(o.quote)); }
           finished = true; summary = String(a.summary ?? ""); out = { finished: true }; }

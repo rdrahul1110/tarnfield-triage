@@ -1,6 +1,7 @@
 // The fixed rules. No AI here: the same facts always give the same answer.
 // Limits come from the database, so they can change without changing this code.
-export const ENGINE_VERSION = "rules-7";
+export const ENGINE_VERSION = "rules-8";
+import { kindOf } from "../_shared/facts.ts";
 
 export type Fact = { grp: string; item_no: number; field: string; value: string | null; document: string; needs_check: boolean };
 // A correction that a person has confirmed, for example from a broker's reply.
@@ -64,11 +65,15 @@ export function applyUpdates(facts: Fact[], updates: Update[]): Fact[] {
 }
 
 export function assess(inp: Input) {
-  const { facts, rules, received_on, today } = inp, L = rules.limits, T = rules.business_types;
+  const { rules, received_on, today } = inp, L = rules.limits, T = rules.business_types;
   const checks: Check[] = [], gaps: Gap[] = [];
   const missing = (item: string, detail: string) => gaps.push({ kind: "missing", item, detail });
   const conflict = (item: string, detail: string) => gaps.push({ kind: "conflict", item, detail });
   const add = (check: string, outcome: Outcome, reason: string) => checks.push({ check, outcome, reason });
+  // A number nobody can read is missing, never zero.
+  const unreadable = (f: Fact) => f.value !== null && kindOf(f.field) === "number" && !Number.isFinite(Number(f.value));
+  for (const f of inp.facts.filter(unreadable)) missing("Numbers we can read", `${f.field.replaceAll("_", " ")} says "${f.value}", which is not a plain number`);
+  const facts = inp.facts.map((f) => unreadable(f) ? { ...f, value: null } : f);
   const said = (field: string) => facts.filter((f) => f.grp === "general" && f.field === field && f.value !== null);
   const one = (field: string) => said(field).find((f) => f.document === "application.pdf")?.value ?? said(field)[0]?.value ?? null;
   const band = (check: string, n: number, b: Band, show: (n: number) => string, what: string) => {
@@ -85,7 +90,9 @@ export function assess(inp: Input) {
   const place = (l: Row, i: number) => l.city ?? l.address ?? `location ${i + 1}`;
 
   // 1. Sanctions
-  const people = [...said("owners").flatMap((f) => f.value!.split(/,|;|&|\band\b/)), ...said("business_name").map((f) => f.value!)].map((s) => s.trim()).filter(Boolean);
+  // "Smith, John" can be one person or two, so both readings are checked.
+  const owners = (v: string) => v.split(/;|&|\/|\n|\band\b/i).flatMap((g) => { const p = g.split(",").map((s) => s.trim()).filter(Boolean); return [...p, ...p.slice(1).flatMap((x, i) => p[i].includes(" ") && x.includes(" ") ? [] : [`${p[i]}, ${x}`])]; });
+  const people = [...said("owners").flatMap((f) => owners(f.value!)), ...said("business_name").map((f) => f.value!)].map((s) => s.trim()).filter(Boolean);
   const hits = people.flatMap((p) => inp.sanctions.filter((s) => namesMatch(s.name, p)).map((s) => ({ given: p, listed: s.name })));
   // A match Compliance has cleared is skipped, but only for that exact person and that exact entry.
   const cleared = (h: { given: string; listed: string }) => (inp.cleared ?? []).some((c) => c.given === h.given && c.listed === h.listed);
@@ -93,8 +100,10 @@ export function assess(inp: Input) {
 
   // 2. Required items
   for (const [f, label] of [["business_name", "Legal business name"], ["owners", "Owners"], ["description", "Business description"], ["cover_wanted", "Cover wanted"], ["start_date", "Cover start date"]]) if (!one(f)) missing(label, `${label} is not stated in any document`);
-  const cover = said("cover_wanted").map((f) => f.value!.toLowerCase()).join(" ");
-  const needsValues = !cover || cover.includes("property");
+  // Building values are checked unless every part of the cover is clearly liability only. Wording nobody expected is checked too.
+  const LIABILITY = /^(commercial |public )?(general )?liability( insurance| cover(age)?)?( only)?$|^c?gl( cover(age)?)?( only)?$/;
+  const cover = said("cover_wanted").flatMap((f) => f.value!.toLowerCase().split(/;|,|&|\/|\band\b/)).map((s) => s.trim()).filter(Boolean);
+  const needsValues = !cover.length || !cover.every((c) => LIABILITY.test(c));
   if (!locations.length) missing("Schedule of locations", "No buildings are listed");
   for (const [f, label] of [["address", "address"], ["state", "state"], ["insured_value", "insured value"], ["year_built", "year built"], ["construction", "construction type"], ["sprinklers", "sprinkler details"]]) {
     if (f === "insured_value" && !needsValues) continue;
@@ -105,11 +114,14 @@ export function assess(inp: Input) {
   const lostClaims = said("cannot_open").some((f) => /claim|loss/i.test(f.document));
   if (!report && lostClaims) { /* The gap below asks for a copy we can open. */ }
   else if (!report) missing("Claims history date", "The claims history does not show when it was issued");
+  else if (report > (received_on > today ? received_on : today)) missing("Claims history date", `The claims history is dated ${report}, which is in the future`);
   else if (daysBetween(report, received_on) > 90) missing("Recent claims history", `The claims history is ${daysBetween(report, received_on)} days old. It must be issued within 90 days`);
+
+  if (report && !from) missing("Claims history period", "The claims history does not say when its period starts, so nobody can tell if it covers 5 years");
 
   // The claims history must be for this business. A shared word, such as a trading name, only needs confirming.
   const main = one("business_name"); let wrongClaims = false;
-  for (const f of said("business_name").filter((x) => /claim|loss/i.test(x.document))) {
+  for (const f of said("business_name").filter((x) => /claim|loss/i.test(x.document) || (x.document !== "application.pdf" && said("claims_report_date").some((r) => r.document === x.document)))) {
     if (!main || sameName(f.value!, main)) continue;
     const related = core(f.value!).some((w) => core(main).includes(w));
     if (!related) wrongClaims = true;
@@ -176,8 +188,9 @@ export function assess(inp: Input) {
   const cutoff = yearsBefore(received_on, 5);
   const recent = claims.filter((c) => !c.date_of_loss || c.date_of_loss >= cutoff), old = claims.length - recent.length;
   const cost = recent.reduce((a, c) => a + Number(c.paid ?? 0) + Number(c.reserved ?? 0), 0);
-  const noAmount = recent.filter((c) => !c.paid && !c.reserved).length;
-  if (noAmount) missing("Claim amounts", `${noAmount} claim(s) have no amount`);
+  // A blank is not zero. Only a closed claim can do without the amount set aside.
+  const noAmount = recent.filter((c) => !c.paid || (!c.reserved && !/closed/i.test(c.status ?? ""))).length;
+  if (noAmount) missing("Claim amounts", `${noAmount} claim(s) have an amount missing`);
   const noClaims = !claims.length && !report && !from;
   if (wrongClaims) { add("Number of claims", "unknown", "The claims history is for another business"); add("Cost of claims", "unknown", "The claims history is for another business"); }
   else if (noClaims) { add("Number of claims", "unknown", "There is no claims history to check"); add("Cost of claims", "unknown", "There is no claims history to check"); }

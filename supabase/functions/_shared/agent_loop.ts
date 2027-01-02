@@ -32,7 +32,8 @@ export async function runLoop(llm: Llm, firstMessage: string, useTool: (name: st
     for (const c of calls) {
       const t = await useTool(c.name, c.args ?? {});
       if (t.attach) attachments.push(...t.attach);
-      done ||= !!t.done;
+      // Once the job is done, nothing sent after it may change the result.
+      if (t.done) { done = true; break; }
       replies.push({ functionResponse: { ...(c.id ? { id: c.id } : {}), name: c.name, response: t.out } });
     }
     if (done) return { steps: step, inTok, outTok, models: [...models] };

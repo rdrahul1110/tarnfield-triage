@@ -108,13 +108,35 @@ select pg_sleep(0.01); select t_file('F5', 'fits');
 select t_sees('laura', $$select stage from public.work_list where submission_id = 'F5'$$, 'ready');
 select t_sees('laura', $$select count(*)::text || (select count(*) from public.compliance_reviews) || (select count(*) from public.logbook where action like 'compliance%') from public.assessments where submission_id = 'F5'$$, '100');
 
+-- Two papers disagree: nobody quotes until a named person settles it
+create function public.t_conflict(p_id text, p_detail text) returns void language sql as $$
+  insert into public.assessments (submission_id, run_id, rule_version, engine_version, assessed_as_of, status, result, who_can_quote, queue, checks, gaps, sanctions_hits, facts_to_confirm, figures)
+    select submission_id, run_id, rule_version, engine_version, assessed_as_of, status, result, who_can_quote, queue, checks, jsonb_build_array(jsonb_build_object('kind', 'conflict', 'item', 'Closing time', 'detail', p_detail)), sanctions_hits, facts_to_confirm, figures from public.assessments where submission_id = p_id order by created_at desc limit 1 $$;
+create function public.t_settle(p_id text, p_item text, p_reason text) returns text language sql as $$ select format('select public.settle_conflict(%L, %L, %L, %L)', p_id, (select id from public.assessments where submission_id = p_id order by created_at desc limit 1), p_item, p_reason) $$;
+select t_file('C1', 'fits'); select pg_sleep(0.01); select t_conflict('C1', '6 pm or 2 am');
+select t_refused('laura', t_decide('C1', 'quote'), 'Two papers disagree, or something needs confirming: Closing time');
+select t_refused('nobody', t_settle('C1', 'Closing time', 'The broker confirmed 6 pm'), 'Choose who you are');
+select t_refused('grace', t_settle('C1', 'Closing time', 'The broker confirmed 6 pm'), 'An assistant or underwriter');
+select t_refused('amy', t_settle('C1', 'Closing time', 'ok'), 'Write down what you found out');
+select t_refused('amy', t_settle('C1', 'Something else', 'The broker confirmed 6 pm'), 'nothing to settle');
+select t_ok('amy', t_settle('C1', 'Closing time', 'The broker confirmed 6 pm'));
+select t_refused('amy', t_settle('C1', 'Closing time', 'The broker confirmed 6 pm'), 'nothing to settle');
+select t_sees('laura', $$select count(*)::text from public.logbook where submission_id = 'C1' and action = 'conflict_settled' and actor = 'Amy Ross'$$, '1');
+select pg_sleep(0.01); select t_conflict('C1', '6 pm or 3 am');
+select t_refused('laura', t_decide('C1', 'quote'), 'Two papers disagree');
+select t_ok('laura', t_settle('C1', 'Closing time', 'The broker confirmed it again'));
+select t_ok('laura', t_decide('C1', 'quote'));
+select t_sees('laura', $$select jsonb_array_length(used->'settled')::text || (used->'settled'->0->>'by') from public.decisions where submission_id = 'C1'$$, '2Amy Ross');
+select t_file('C2', 'fits'); select pg_sleep(0.01); select t_conflict('C2', '6 pm or 2 am');
+select t_ok('laura', t_decide('C2', 'decline'));
+
 -- The record
 select t_refused('laura', $$select public.file_record('F1')$$, 'Only Compliance');
 select t_sees('grace', $$select (public.file_record('F3')->'decisions'->0->>'person')$$, 'Robert Hale');
 select t_sees('grace', $$select public.check_logbook()->>'intact'$$, 'true');
 select t_refused('robert', $$insert into public.decisions (submission_id) values ('F1')$$, 'permission denied');
 select t_refused('grace', $$delete from public.logbook$$, 'permission denied');
-do $$ declare t text; begin foreach t in array array['decisions','policy_system','compliance_reviews','fact_checks'] loop
+do $$ declare t text; begin foreach t in array array['decisions','policy_system','compliance_reviews','fact_checks','settled_conflicts'] loop
   begin execute format('delete from public.%I', t); raise exception 'NOT REFUSED %', t; exception when others then if sqlerrm like 'NOT REFUSED%' then raise; end if; end; end loop; end $$;
 -- Someone with full database access changes an old line. The check must notice.
 alter table public.logbook disable trigger logbook_no_change; update public.logbook set actor = 'Someone Else' where id = (select min(id) + 1 from public.logbook); alter table public.logbook enable trigger logbook_no_change;

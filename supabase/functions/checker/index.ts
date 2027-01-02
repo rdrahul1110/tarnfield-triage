@@ -1,7 +1,9 @@
 // Runs the Checker agent and records what people do with its work. Nothing here sends a real email.
 import { aiChoices, allowed, callRules, CORS, db, must, reply, signedIn } from "../_shared/setup.ts";
 import { type Any, type Log, withBackup } from "../_shared/agent_loop.ts";
-import { compose, type Job, JOBS, PROMPT_VERSION, runChecker, type Input } from "./agent.ts";
+import { currentFacts } from "../_shared/current_facts.ts";
+import { factLines, factProblems } from "../_shared/facts.ts";
+import { compose, leftOut, type Job, JOBS, PROMPT_VERSION, runChecker, type Input } from "./agent.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const OPEN = ["draft", "sent"];
@@ -55,13 +57,20 @@ Deno.serve(async (req) => {
       const e = must(await db.from("emails").select("*").eq("id", b.email_id).eq("submission_id", id).maybeSingle());
       if (!e || e.status !== "draft") return reply({ error: "That draft is not waiting to be sent" }, 409);
       const body = String(b.body ?? e.body);
+      // If a question was cut or reworded, the person says which. Only what the broker really got counts as asked.
+      const asked = must(await db.from("questions").select("id, question").in("id", e.question_ids).eq("status", "draft"))!, gone = leftOut(body, asked), removed: string[] | null = Array.isArray(b.removed) ? b.removed.map(String) : null;
+      if (gone.length && !removed) return reply({ error: "Some questions are no longer in the email. Say which were removed. The others count as reworded", not_found: gone }, 409);
+      const sent = asked.filter((q) => !removed?.includes(q.id)).map((q) => q.id);
       must(await db.from("emails").update({ status: "sent", sent_body: body, sent_by: person, sent_at: new Date().toISOString() }).eq("id", e.id));
-      must(await db.from("questions").update({ status: "sent" }).in("id", e.question_ids).eq("status", "draft"));
-      await note(id, "person", person, "email_sent", { email_id: e.id, kind: e.kind, edited: body !== e.body });
+      must(await db.from("questions").update({ status: "sent" }).in("id", sent));
+      if (removed?.length) must(await db.from("questions").update({ status: "closed", closed_by: person, closed_at: new Date().toISOString() }).in("id", asked.filter((q) => removed.includes(q.id)).map((q) => q.id)));
+      await note(id, "person", person, "email_sent", { email_id: e.id, kind: e.kind, edited: body !== e.body, questions_removed: removed ?? [] });
       return reply({ sent: true, note: "Recorded as sent. This demo does not send real email" });
     }
     if (b.action === "decide_updates") {
-      const ids: string[] = b.update_ids ?? [], status = b.accept === false ? "rejected" : "confirmed";
+      // Nothing is confirmed by default. The person must say yes or no.
+      if (typeof b.accept !== "boolean") return reply({ error: "Say whether to accept or reject these changes" }, 400);
+      const ids: string[] = b.update_ids ?? [], status = b.accept ? "confirmed" : "rejected";
       const done = must(await db.from("fact_updates").update({ status, decided_by: person, decided_at: new Date().toISOString() }).eq("submission_id", id).eq("status", "proposed").in("id", ids).select("grp, item_no, field, value"))!;
       if (!done.length) return reply({ error: "None of those changes are waiting for a decision" }, 409);
       await note(id, "person", person, `changes_${status}`, { changes: done });
@@ -71,6 +80,8 @@ Deno.serve(async (req) => {
       // A person fixes a fact directly, for example after looking something up.
       const rows = (b.changes ?? []).map((c: Any) => ({ submission_id: id, grp: c.grp, item_no: c.item_no ?? 0, field: c.field, value: c.value === null ? null : String(c.value), quote: c.why ?? null, source: `corrected by ${person}`, status: "confirmed", decided_by: person, decided_at: new Date().toISOString() }));
       if (!rows.length || rows.some((r: Any) => !r.quote)) return reply({ error: "Every correction needs a reason" }, 400);
+      const now = await currentFacts(id, latest.run_id), wrong = rows.map((r: Any) => factProblems(r, now, true)).filter(Boolean);
+      if (wrong.length) return reply({ error: wrong.join(". ") }, 400);
       must(await db.from("fact_updates").insert(rows));
       await note(id, "person", person, "facts_corrected", { changes: rows.map((r: Any) => ({ grp: r.grp, item_no: r.item_no, field: r.field, value: r.value, why: r.quote })) });
       return reply({ corrected: rows.length, rules: await callRules(id) });
@@ -100,12 +111,10 @@ async function work(id: string, business: string, latest: Any, job: Job, extra: 
   try {
     const rows = must(await db.from("documents").select("*").eq("submission_id", id).order("file_name"))!;
     const docs = await Promise.all(rows.map(async (d) => { const f = await db.storage.from("submissions").download(d.storage_path); if (f.error) throw new Error(f.error.message); return { ...d, bytes: new Uint8Array(await f.data.arrayBuffer()) }; }));
-    const facts = must(await db.from("facts").select("grp, item_no, field, value, documents(file_name)").eq("run_id", latest.run_id).order("grp").order("item_no")) as Any[];
+    const facts = await currentFacts(id, latest.run_id);
     const broker = facts.find((f) => f.field === "broker_name" && f.value)?.value ?? null;
-    const lines = new Map<string, string[]>();
-    for (const f of facts) { const k = f.grp === "general" ? `general (${f.documents?.file_name})` : `${f.grp} ${f.item_no}`; lines.set(k, [...(lines.get(k) ?? []), `${f.field}=${f.value ?? "missing"}`]); }
     const asked = must(await db.from("questions").select("question").eq("submission_id", id).eq("who", "broker").in("status", ["draft", "sent", "answered"]))!.map((q) => q.question);
-    const input: Input = { job, docs, business, facts: [...lines].map(([k, v]) => `${k}: ${v.join("; ")}`).join("\n"), asked: job === "reply" ? [] : asked, ...extra };
+    const input: Input = { job, docs, business, facts: factLines(facts), items: [...new Set(facts.filter((f) => f.grp !== "general").map((f) => `${f.grp} ${f.item_no}`))], asked: job === "reply" ? [] : asked, ...extra };
     const { out, model } = await withBackup(aiChoices(JOBS[job].system, JOBS[job].tools), log, async (model) => {
       must(await db.from("agent_runs").update({ model }).eq("id", run_id)); await log("started", { model, job, prompt: PROMPT_VERSION });
     }, (ai) => runChecker(input, ai.llm, log));

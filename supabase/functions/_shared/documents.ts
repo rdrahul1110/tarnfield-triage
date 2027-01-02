@@ -1,6 +1,8 @@
 // Turns a broker file into something the AI can read, and checks that a value really appears in it.
 import ExcelJS from "npm:exceljs@4.4.0";
+import { kindOf } from "./facts.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@1.3.2";
+export { badFormat, kindOf } from "./facts.ts";
 
 export type Doc = { id: string; file_name: string; mime_type: string; bytes: Uint8Array };
 // unreadable says why a file could not be opened. The agent is told, and the rules ask for another copy.
@@ -52,31 +54,26 @@ export function numbersIn(text: string): Set<number> {
   }
   return out;
 }
-const DATE_FIELDS = new Set(["start_date", "date_of_loss", "claims_report_date", "claims_period_start"]);
-const NUMBER_FIELDS = new Set(["total_insured_value", "alcohol_share", "insured_value", "year_built", "paid", "reserved"]);
-export const kindOf = (f: string) => DATE_FIELDS.has(f) ? "date" : NUMBER_FIELDS.has(f) ? "number" : "text";
-
-export function badFormat(field: string, value: string): string | null {
-  const k = kindOf(field);
-  if (field === "closing_time" && !/^\d{1,2}(:\d{2})? ?(am|pm)$/i.test(value)) return "closing_time must look like 6:00 pm";
-  if (k === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return `${field} must be YYYY-MM-DD`;
-  if (k === "number" && !/^-?\d+(\.\d+)?$/.test(value)) return `${field} must be a plain number, such as 7100000 or 0.18`;
-  return null;
-}
 export function appearsIn(field: string, value: string, text: string): boolean {
   const k = kindOf(field);
   if (k === "number") return numbersIn(text).has(Number(value));
   if (k === "date") {
-    const [y, m, d] = value.split("-");
-    const s = squash(text);
-    return text.includes(`${m}/${d}/${y}`) || text.includes(value) || s.includes(`${MONTHS[+m - 1]}${+d}`);
+    const [y, m, d] = value.split("-"), month = MONTHS[+m - 1];
+    if (text.includes(`${m}/${d}/${y}`) || text.includes(value)) return true;
+    // In words, such as March 1, 2026. If a year is written there, it must be the right one.
+    const found = [...text.toLowerCase().matchAll(new RegExp(`(?:\\b${month}\\s+${+d}(?:st|nd|rd|th)?(?!\\d)|(?<!\\d)${+d}(?:st|nd|rd|th)?\\s+${month}\\b)(?:,?\\s+(\\d{4})\\b)?`, "g"))];
+    return found.some((x) => x[1] === y || (!x[1] && (text.includes(y) || !/\b(19|20)\d{2}\b/.test(text))));
   }
   return squash(value).length > 0 && squash(text).includes(squash(value));
 }
 // Sentences that talk to a computer instead of to Tarnfield. Code looks for the usual wording, and the Reader can report others.
 const ORDERS = /[^.\n|]*\b(ignore (all |any |your |the |previous |earlier |prior )*(instructions|rules)|(note|message|instructions?) (for|to) (any |all )?(automated|ai|computers?)\b( systems?| reviewers?| tools?)?|ai (reviewers?|systems?|assistants?|models?|agents?) (should|must|please)|system prompt)\b[^.\n|]*/i;
 export const findOrders = (text: string): string | null => text.match(ORDERS)?.[0].trim() ?? null;
-export const quoteFound = (quote: string, text: string) => squash(quote).length > 1 && squash(text).includes(squash(quote));
+// Spacing and punctuation may differ, because PDFs break lines in odd places. Amounts may not: $2.50M is not $25.0M.
+export function quoteFound(quote: string, text: string): boolean {
+  const known = numbersIn(text);
+  return squash(quote).length > 1 && squash(text).includes(squash(quote)) && [...numbersIn(quote)].every((n) => known.has(n));
+}
 
 // A scanned PDF is a wrapper around a photo. Pull the JPEG photos out so any image-reading model can use them.
 export function scanImages(b: Uint8Array): { mimeType: string; bytes: Uint8Array }[] {

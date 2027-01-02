@@ -3,7 +3,7 @@
 import { numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "risk-7";
+export const PROMPT_VERSION = "risk-8";
 const MAX_STEPS = 10;
 
 export const SYSTEM = `You are the Risk agent for a US commercial insurer. Write a one-page summary that helps an underwriter decide on a submission. A person makes the decision, not you.
@@ -48,7 +48,7 @@ export const TOOLS = [{ functionDeclarations: [
 
 export type Input = {
   docs: Doc[]; business: string; facts: string; guidance: string; result: string; unconfirmed: number;
-  checks: { check: string; outcome: string; reason: string }[]; gaps: { item: string; detail: string }[];
+  checks: { check: string; outcome: string; reason: string }[]; gaps: { kind?: string; item: string; detail: string }[];
 };
 // What may be recommended depends on the rules, so the AI can never talk a file past a limit.
 export const ALLOWED: Record<string, string[]> = { fits: ["quote", "refer"], review: ["refer", "decline"], outside: ["decline", "refer"] };
@@ -71,7 +71,7 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
   const open = new Map<string, ReadDoc>(), flagged = inp.checks.filter((c) => c.outcome !== "fits"), allowed = ALLOWED[inp.result];
   if (!allowed) throw new Error(`No summary is written for a file that is ${inp.result}`);
   let summary: Any = null, tries = 0;
-  const must = inp.docs.map((d) => d.file_name).filter((n) => /cover|note|email|letter|claim|loss|reply|pack/i.test(n) && /\.(pdf|xlsx|txt)$/i.test(n));
+  const must = inp.docs.map((d) => d.file_name).filter((n) => !/application|schedule|property_statement/i.test(n) && /\.(pdf|xlsx|txt)$/i.test(n));
   const asList = (v: Any): Any[] => { if (typeof v === "string") { try { v = JSON.parse(v); } catch { return []; } } return Array.isArray(v) ? v : v ? [v] : []; };
 
   const check = (a: Any): string[] => {
@@ -103,6 +103,8 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     for (const [k, max] of [["strengths", 4], ["worries", 5], ["unknowns", 4], ["questions", 3]] as const) if (a[k].length > max) out.push(`Keep ${k} to ${max}`);
     if (new Set(a.strengths.map((p: Any) => String(p.text).toLowerCase())).size < a.strengths.length) out.push("Two strengths say the same thing. Remove one");
     if (/\bno (\w+ )?(worries|concerns)\b/i.test(a.reason) && a.worries.length + flagged.length) out.push("reason says there are no worries, but the page lists some");
+    const says = String(a.reason).match(/\brecommend(?:ed|ing|ation(?: is)?)?\s+(?:that\s+)?(?:(?:we|to|a|an|for)\s+)*(quot|declin|refer)/i)?.[1].toLowerCase();
+    if (says && !String(a.recommendation).startsWith(says)) out.push(`reason recommends something else than ${a.recommendation}. Make them agree`);
     if (!allowed.includes(a.recommendation)) out.push(`The rules say ${inp.result}, so the recommendation must be ${allowed.join(" or ")}`);
     if (inp.result === "fits" && a.recommendation === "refer" && !a.worries.some((p: Any) => p.severity === "serious")) out.push("Every limit passed. To recommend refer, list the serious worry behind it with its source. Otherwise recommend quote");
     return out;
@@ -132,7 +134,9 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     a.worries.push(...flagged.map((c) => ({ text: c.reason, severity: c.outcome === "outside" ? "serious" : "moderate", source_type: "rule", check: c.check })));
     for (const p of [...a.strengths, ...a.worries, ...a.unknowns]) { if (p.source_type === "document") delete p.check; else { delete p.document; delete p.quote; } }
     a.worries.sort((x: Any, y: Any) => RANK[x.severity] - RANK[y.severity]);
-    if (inp.unconfirmed) a.unknowns.push({ text: `${inp.unconfirmed} ${inp.unconfirmed === 1 ? "fact still needs" : "facts still need"} a person to confirm, for example because of a scan.`, source_type: "system" });
+    // What a person must settle first. The decision step refuses a quote until this is done.
+    for (const g of inp.gaps.filter((g) => g.kind === "conflict")) a.unknowns.push({ text: `Settle before anyone quotes: ${g.detail}`, source_type: "system" });
+    if (inp.unconfirmed) a.unknowns.push({ text: `Before anyone quotes: ${inp.unconfirmed} ${inp.unconfirmed === 1 ? "fact still needs" : "facts still need"} a person to confirm, for example because of a scan.`, source_type: "system" });
     summary = a;
     return { out: { saved: true }, done: true };
   }, MAX_STEPS);

@@ -1,9 +1,10 @@
 // The Checker agent. The rules find the gaps. This agent looks into them and prepares questions for people to send.
 // It has three jobs: look into gaps, read a broker's reply, and sharpen an underwriter's rough question.
-import { appearsIn, badFormat, kindOf, numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
+import { appearsIn, numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
+import { factProblems, FIELDS } from "../_shared/facts.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "checker-6";
+export const PROMPT_VERSION = "checker-7";
 const MAX_STEPS = 12;
 
 const STYLE = `Writing questions
@@ -43,7 +44,7 @@ ${STYLE}`,
 
 - state = "answered" only if the reply settles the whole question. "partly" if some of it is still open. "promised" if they say they will find out and come back, such as "will check". "not_answered" if it is not addressed or is vague.
 - answer: what the broker said, in one short sentence. quote: their exact words.
-- updates: facts the reply settles, using the field names and item numbers you are given. Only what the broker states. Never work out a missing value. To leave a building out, use field "removed" with value "yes".
+- updates: facts the reply settles, using the field names and item numbers you are given. Only what the broker states, and only for a building or claim that is on file. If the reply could mean more than one, use "partly" and ask which. Never work out a missing value. To leave a building out, use field "removed" with value "yes", only if the broker says it should not be covered.
 - Formats: dates YYYY-MM-DD, money and shares as plain numbers such as 2400000 or 0.18, alcohol_sold yes or no, closing_time such as 2 am.
 - follow_up: for "partly" and "not_answered", a question that asks only for what is still missing.
 - new_points: anything in the reply that changes the picture and that nobody asked about, with a suggested question if one is needed. Leave it empty if there is nothing. An underwriter decides whether to use these.
@@ -69,6 +70,7 @@ ${STYLE}`,
 export type Job = keyof typeof JOBS;
 export type Input = {
   job: Job; docs: Doc[]; business: string; facts: string;
+  items?: string[]; // the buildings and claims on file, such as "location 1"
   gaps?: { item: string; kind: string; detail: string }[];
   asked?: string[]; // questions already sent, so nothing is asked twice
   open?: { id: string; question: string; topic: string }[]; reply?: string; rough?: string;
@@ -76,16 +78,11 @@ export type Input = {
 
 // Words that would tell a broker how we judge files.
 const INTERNAL = /\b(appetite|queue|points|score|outside|fits|senior underwriter|chief underwriting|compliance|sanction\w*|declin\w+|our (limit|maximum|rule)\w*|over the (limit|maximum)|automat\w+|algorithm|AI|agent)\b/i;
-const FIELDS: Record<string, string[]> = {
-  general: ["business_name", "owners", "description", "business_type", "start_date", "cover_wanted", "total_insured_value", "alcohol_sold", "alcohol_share", "closing_time", "claims_report_date", "claims_period_start"],
-  location: ["address", "city", "state", "zip", "insured_value", "year_built", "construction", "sprinklers", "removed"], claim: ["date_of_loss", "description", "paid", "reserved", "status", "removed"],
-};
-
 // An answered question must come with the fact it settles, or the gap would stay open.
 const SETTLES: Record<string, string[]> = {
   "Alcohol": ["alcohol_sold"], "Alcohol share of sales": ["alcohol_share"], "Closing time": ["closing_time"], "Cover start date": ["start_date"], "Cover wanted": ["cover_wanted"],
   "Total insured value": ["total_insured_value", "removed", "insured_value"], "Building insured value": ["insured_value"], "Believable building values": ["insured_value"],
-  "Building year built": ["year_built"], "Building construction type": ["construction"], "Building sprinkler details": ["sprinklers"], "Building address": ["address"], "Owners": ["owners"], "Legal business name": ["business_name"],
+  "Building year built": ["year_built"], "Building construction type": ["construction"], "Building sprinkler details": ["sprinklers"], "Building address": ["address"], "Building state": ["state"], "Type of business": ["business_type"], "Claim amounts": ["paid", "reserved"], "Claims history period": ["claims_period_start"], "Owners": ["owners"], "Legal business name": ["business_name"],
 };
 
 export async function runChecker(inp: Input, llm: Llm, log: Log) {
@@ -164,11 +161,8 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
         x.updates = asList(x.updates);
         for (const u of x.updates) {
           const at = `${ref} ${u.field}`;
-          if (!FIELDS[u.grp]?.includes(u.field)) { bad.push(`${at} is not a known field for ${u.grp}`); continue; }
-          if (u.grp === "general") u.item_no = 0; else if (!(u.item_no > 0)) { bad.push(`${at} needs the item number`); continue; }
-          if (kindOf(u.field) === "number") u.value = String(u.value).replace(/[$,]/g, "");
-          if (u.field === "alcohol_share" && /^\d+(\.\d+)?%?$/.test(u.value) && (u.value.endsWith("%") || Number(u.value) > 1)) u.value = String(Number(u.value.replace("%", "")) / 100);
-          const e = badFormat(u.field, u.value); if (e) bad.push(e);
+          u.item_no = Number(u.item_no) || 0; u.value = String(u.value ?? "").trim();
+          const e = !u.value ? `${at} needs a value` : factProblems(u, (inp.items ?? []).map((x) => ({ grp: x.split(" ")[0], item_no: Number(x.split(" ")[1]) }))); if (e) { bad.push(`${ref}: ${e}`); continue; }
           if (!quoteFound(u.quote ?? "", text)) bad.push(`${at}: the quote is not in the reply`);
           else if (!["alcohol_sold", "removed", "business_type", "description", "status"].includes(u.field) && !appearsIn(u.field, u.value, u.quote)) bad.push(`${at}="${u.value}" is not in the quoted words`);
         }
@@ -212,3 +206,6 @@ export function compose(broker: string | null, opening: string, questions: strin
   const body = questions.length === 1 ? questions[0] : questions.map((q, i) => `${i + 1}. ${q}`).join("\n");
   return `Hi${name ? " " + name : ""},\n\n${opening}\n\n${body}\n\nThanks,\n[Your name]\nTarnfield Commercial Insurance`;
 }
+
+// The questions whose words are no longer in an edited email. The broker never saw these, or they were reworded.
+export const leftOut = <Q extends { question: string }>(body: string, questions: Q[]): Q[] => { const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, ""); return questions.filter((q) => !plain(body).includes(plain(q.question))); };
