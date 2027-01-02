@@ -1,6 +1,6 @@
 // The fixed rules. No AI here: the same facts always give the same answer.
 // Limits come from the database, so they can change without changing this code.
-export const ENGINE_VERSION = "rules-4";
+export const ENGINE_VERSION = "rules-5";
 
 export type Fact = { grp: string; item_no: number; field: string; value: string | null; document: string; needs_check: boolean };
 // A correction that a person has confirmed, for example from a broker's reply.
@@ -11,7 +11,9 @@ export type Rules = {
   limits: { total_value: Band; largest_building: Band; claims_count_5y: Band; claims_cost_5y: Band; alcohol_share: Band; coast_miles: { review_at_or_below: number } };
   queue_points: Record<string, number>;
 };
-export type Input = { facts: Fact[]; rules: Rules; received_on: string; today: string; sanctions: { name: string }[]; cleared?: { given: string; listed: string }[]; coast: (address: string, zip: string) => number | null };
+export type Input = { facts: Fact[]; rules: Rules; received_on: string; today: string; sanctions: { name: string }[]; cleared?: { given: string; listed: string }[]; coast: (address: string, zip: string) => number | null; others?: Other[] };
+// Another submission already here, used to spot the same business sent twice.
+export type Other = { id: string; name: string | null; owners: string | null; broker: string | null; addresses: string[] };
 type Outcome = "fits" | "review" | "outside" | "unknown";
 export type Check = { check: string; outcome: Outcome; reason: string };
 export type Gap = { kind: "missing" | "conflict"; item: string; detail: string };
@@ -34,6 +36,15 @@ function close(a: string, b: string): boolean {
 }
 // Loose on purpose: a false alarm is safer than a miss. Ignores word order, initials and one-letter spelling slips.
 export const namesMatch = (listed: string, given: string) => { const g = words(given); return words(listed).every((w) => g.some((x) => close(w, x))); };
+
+// "1200 Commerce Parkway Unit B" and "1200 Commerce Pkwy, Unit A" are the same building.
+const SHORT: Record<string, string> = { street: "st", avenue: "ave", road: "rd", parkway: "pkwy", lane: "ln", drive: "dr", boulevard: "blvd", square: "sq", highway: "hwy", court: "ct", place: "pl" };
+export const building = (address: string, zip: string | null) => address.toLowerCase().replace(/[,\s]+(?:(?:unit|suite|ste|bay|floor|section|space)\b\s*|#\s*)[\w-]+\s*$/, "").replace(/[a-z]+/g, (w) => SHORT[w] ?? w).replace(/[^a-z0-9]/g, "") + "|" + (zip ?? "").slice(0, 5);
+// The part of a name that identifies the business: no Inc or LLC, and "&" counts as "and".
+const core = (s: string) => s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter((w) => w && !["inc", "llc", "lp", "ltd", "co", "corp", "company", "the", "and"].includes(w));
+const sameName = (a: string, b: string) => core(a).join(" ") === core(b).join(" ");
+// Same business if the name matches, or if the address and an owner both do.
+export const sameBusiness = (a: Other, b: Other) => (!!a.name && !!b.name && sameName(a.name, b.name)) || (a.addresses.some((x) => b.addresses.includes(x)) && !!a.owners && !!b.owners && core(a.owners).join() === core(b.owners).join());
 
 function clock(v: string): number | null {
   const m = v.trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm)?$/);
@@ -94,6 +105,17 @@ export function assess(inp: Input) {
   if (!report) missing("Claims history date", "The claims history does not show when it was issued");
   else if (daysBetween(report, received_on) > 90) missing("Recent claims history", `The claims history is ${daysBetween(report, received_on)} days old. It must be issued within 90 days`);
 
+  // The claims history must be for this business. A shared word, such as a trading name, only needs confirming.
+  const main = one("business_name");
+  for (const f of said("business_name").filter((x) => /claim|loss/i.test(x.document))) {
+    if (!main || sameName(f.value!, main)) continue;
+    const related = core(f.value!).some((w) => core(main).includes(w));
+    (related ? conflict : missing)("Claims history for this business", `${file(f.document)} is for ${f.value}, not ${main}${related ? ". They may be related" : ""}`);
+  }
+  for (const f of said("cannot_open")) missing("Documents we can open", `${f.document} could not be opened. ${f.value}`);
+  const begins = said("start_date").map((f) => f.value!).sort()[0];
+  if (begins && begins < today) missing("Cover start date", `The requested start date, ${begins}, has already passed. Ask for a new date, what cover they have now, and whether anything has happened since`);
+
   // 3. Business type and states. The riskier type counts.
   const rank: Record<Outcome, number> = { fits: 0, unknown: 1, review: 2, outside: 3 };
   const typeResult = (t: string): Outcome => T.outside.includes(t) ? "outside" : T.fits.includes(t) ? "fits" : "review";
@@ -122,10 +144,15 @@ export function assess(inp: Input) {
     const low = values.map((v, i) => v !== null && v < 10_000 ? `${place(locations[i], i)} (${usd(v)})` : "").filter(Boolean);
     if (low.length) { missing("Believable building values", `These values look too low to be real: ${list(low)}`); values = values.map((v) => v !== null && v < 10_000 ? null : v); }
   }
+  // One building can be written on several rows, one for each part. The limit is for the whole building.
+  const rows = new Map<string, number[]>();
+  locations.forEach((l, i) => { if (l.address) { const k = building(l.address, l.zip); rows.set(k, [...(rows.get(k) ?? []), i]); } });
+  const shared = [...rows.values()].filter((r) => r.length > 1 && r.every((i) => values[i] !== null)).map((r) => ({ rows: r, total: r.reduce((a, i) => a + values[i]!, 0) }));
+  if (needsValues) for (const s of shared) conflict("One building on several rows", `${s.rows.length} rows share the address of ${locations[s.rows[0]].address}, and add up to ${usd(s.total)}. They count as one building until someone confirms`);
   const allValues = values.length > 0 && values.every((v) => v !== null);
   let total: number | null = null;
   if (needsValues) {
-    const sum = values.reduce((a: number, b) => a + (b ?? 0), 0), big = Math.max(0, ...values.map((v) => v ?? 0));
+    const sum = values.reduce((a: number, b) => a + (b ?? 0), 0), big = Math.max(0, ...values.map((v) => v ?? 0), ...shared.map((s) => s.total));
     if (allValues) {
       total = Math.max(sum, ...stated);
       for (const n of new Set(stated.filter((s) => Math.abs(s - sum) > 1))) {
@@ -186,8 +213,18 @@ export function assess(inp: Input) {
   };
   differ("closing_time", "Closing time", (v) => clock(v) ?? v); differ("start_date", "Cover start date", (v) => v); differ("alcohol_share", "Alcohol share of sales", Number);
 
-  // 9. Put it together. The worst result wins, and missing never means fine.
-  const start = said("start_date").map((f) => f.value!).sort()[0] ?? null;
+  // 9. Things a person should know about before anyone quotes
+  const me: Other = { id: "", name: main, owners: one("owners"), broker: one("broker_company"), addresses: locations.filter((l) => l.address).map((l) => building(l.address!, l.zip)) };
+  const twins = (inp.others ?? []).filter((o) => sameBusiness(me, o));
+  if (twins.length) {
+    const who = list(twins.map((o) => o.id + (o.broker ? ` from ${o.broker}` : "")));
+    conflict("Same business sent twice", `This looks like the same business as ${who}. Agree which file to work on`);
+    add("Same business sent twice", "review", `It matches ${who}`);
+  }
+  for (const f of said("orders_to_computers")) add("Text aimed at computers", "review", `${file(f.document)} tells computers what to do: "${f.value}". Our agents are told to ignore it`);
+
+  // 10. Put it together. The worst result wins, and missing never means fine.
+  const start = begins ?? null;
   const has = (o: Outcome) => checks.some((c) => c.outcome === o);
   const stopped = sanctions_hits.length > 0, incomplete = gaps.some((g) => g.kind === "missing");
   const result = stopped ? "stopped" : has("outside") ? "outside" : has("review") ? "review" : has("unknown") ? "no_result" : "fits";
@@ -204,6 +241,6 @@ export function assess(inp: Input) {
     who_can_quote: { stopped: "Compliance must clear it first", outside: "Chief Underwriting Officer, as a recorded exception", review: "Senior underwriter", fits: "Underwriter", no_result: "Nobody until it is complete" }[result]! + (incomplete && (result === "fits" || result === "review") ? ", once complete" : ""),
     checks, gaps, sanctions_hits, points, total_points: points ? Object.values(points).reduce((a, b) => a + b, 0) : null,
     facts_to_confirm: facts.filter((f) => f.needs_check && f.value !== null).length,
-    figures: { total_value: total, largest_building: allValues ? Math.max(...values as number[]) : null, claims_count: recent.length, claims_cost: cost, days_to_start: days },
+    figures: { total_value: total, largest_building: allValues ? Math.max(...values as number[], ...shared.map((s) => s.total)) : null, claims_count: recent.length, claims_cost: cost, days_to_start: days },
   };
 }

@@ -3,7 +3,7 @@
 import { numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "risk-5";
+export const PROMPT_VERSION = "risk-6";
 const MAX_STEPS = 10;
 
 export const SYSTEM = `You are the Risk agent for a US commercial insurer. Write a one-page summary that helps an underwriter decide on a submission. A person makes the decision, not you.
@@ -13,6 +13,8 @@ How to work
 - Open the covering note, the claims history and any broker replies before you write. Open other documents when you need detail.
 - Look for links: claims that share a cause or a place, a fix that was promised but not proved, a building that is weaker than the rest, or a broker comment that changes the picture.
 - Use the guidance note to decide what matters for this type of business. If the file does not cover a point in the note, that is an unknown, not a worry. Leave out points that do not apply, such as why an insurer is not renewing when the file never says that.
+- Passing every limit does not mean there is nothing to worry about. Look for what a limit cannot see: accidents with the same cause or place even when they are few and small or worded differently, fire protection that is installed but not working, an empty building, building work, or a recent change in what the business does.
+- When you find one of these, list it as a worry and ask the broker about it in questions.
 - For every limit that did not pass, look for a claim or a building that makes it worse or better, and say so.
 - Save everything with save_summary. If it reports problems, fix them and save again.
 
@@ -69,7 +71,7 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
   const open = new Map<string, ReadDoc>(), flagged = inp.checks.filter((c) => c.outcome !== "fits"), allowed = ALLOWED[inp.result];
   if (!allowed) throw new Error(`No summary is written for a file that is ${inp.result}`);
   let summary: Any = null, tries = 0;
-  const must = inp.docs.map((d) => d.file_name).filter((n) => /cover|note|email|letter|claim|loss|reply|pack/i.test(n));
+  const must = inp.docs.map((d) => d.file_name).filter((n) => /cover|note|email|letter|claim|loss|reply|pack/i.test(n) && /\.(pdf|xlsx|txt)$/i.test(n));
   const asList = (v: Any): Any[] => { if (typeof v === "string") { try { v = JSON.parse(v); } catch { return []; } } return Array.isArray(v) ? v : v ? [v] : []; };
 
   const check = (a: Any): string[] => {
@@ -117,6 +119,7 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
       if (!d) return { out: { error: "No such document" } };
       const o = open.get(d.file_name) ?? await openDoc(d); open.set(d.file_name, o);
       await log("read_document", { file: d.file_name });
+      if (o.unreadable) return { out: { error: `This file cannot be opened. ${o.unreadable}` } };
       if (!o.scanned) return { out: { text: o.text } };
       return { out: { note: "This is a scan. Read the attached page image by eye." }, attach: scanImages(d.bytes).map((x) => ({ inlineData: { mimeType: x.mimeType, data: base64(x.bytes) } })) };
     }

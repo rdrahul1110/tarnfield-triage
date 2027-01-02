@@ -3,7 +3,7 @@
 import { appearsIn, badFormat, kindOf, numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "checker-5";
+export const PROMPT_VERSION = "checker-6";
 const MAX_STEPS = 12;
 
 const STYLE = `Writing questions
@@ -27,6 +27,7 @@ export const JOBS = {
 - Open the documents that bear on a gap before you decide. Look for the likely cause, such as a building left out of a total.
 - who = "broker" when only the broker or client knows the answer.
 - who = "assistant" when Tarnfield's own staff can settle it, such as an internal lookup or checking how a schedule is laid out.
+- When the same business was sent twice, who = "assistant": our own team decides which file to keep.
 - who = "nobody" only when a document already answers it in plain words. Give that quote.
 - finding: one or two sentences for the assistant on what you saw and the likely cause. Say "likely" when you are not sure. Use only what is in the file, never your own general knowledge.
 - Give the document and the exact words that show the problem. For a blank or missing value, quote the nearest words, such as the address.
@@ -132,6 +133,7 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
       if (!d) return { out: { error: "No such document" } };
       const o = open.get(d.file_name) ?? await openDoc(d); open.set(d.file_name, o);
       await log("read_document", { file: d.file_name });
+      if (o.unreadable) return { out: { error: `This file cannot be opened. ${o.unreadable}` } };
       if (!o.scanned) return { out: { text: o.text } };
       return { out: { note: "This is a scan. Read the attached page image by eye." }, attach: scanImages(d.bytes).map((x) => ({ inlineData: { mimeType: x.mimeType, data: base64(x.bytes) } })) };
     }
@@ -144,7 +146,7 @@ export async function runChecker(inp: Input, llm: Llm, log: Log) {
         if (f.who === "broker") bad.push(...isQuestion(ref, f.question));
         if (f.who === "assistant" && !f.question) bad.push(`${ref} needs the action to take`);
         if (f.who === "nobody" && !f.quote) bad.push(`${ref}: give the quote that answers it, or choose who should`);
-        if (!f.quote && !open.get(String(f.document))?.scanned) bad.push(`${ref}: give a document and the exact words that show this`);
+        if (!f.quote && !open.get(String(f.document))?.scanned && ![...open.values()].some((d) => d.unreadable)) bad.push(`${ref}: give a document and the exact words that show this`);
         bad.push(...quoted(ref, f.document, f.quote));
         if (bad.length) problems.push(...bad); else kept.set(ref, f);
       }

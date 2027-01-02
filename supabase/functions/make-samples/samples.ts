@@ -4,8 +4,8 @@ export type Building = [address: string, city: string, state: string, zip: strin
 export type Sample = { id: string; business: string; owner: string; does: string; start: string; closes: string; broker: [name: string, firm: string]; note: string; buildings: Building[]; claims: Claim[]; lossRunFor?: string; extraCell?: string; cannotOpen?: boolean };
 
 export const SAMPLES: Sample[] = [
-  { id: "E01", business: "Fairmont Print and Copy", owner: "Rosa Tillman", does: "Copy and print shop", start: "02/20/2027", closes: "7:00 pm", broker: ["Neil Garner", "Three Rivers Insurance Group"],
-    note: "Please find a print shop we would like a price for. Tidy shop and a good record.", buildings: [["19 Market Sq", "Lancaster", "PA", "17603", 1900000, 2008, "Masonry", "Yes"]], claims: [] },
+  { id: "E01", business: "Fairmont Print and Copy", owner: "Doreen Velmarsh", does: "Copy and print shop", start: "02/20/2027", closes: "8:00 pm", broker: ["Neil Garner", "Three Rivers Insurance Group"],
+    note: "Please find a print shop we would like a price for. Tidy shop and a good record.", buildings: [["52 College Avenue", "Athens", "GA", "30605", 1450000, 2005, "Masonry", "Yes"]], claims: [] },
   { id: "E02", business: "Alder Street Optical Shops LLC", owner: "Nina Feld", does: "Two shops selling glasses and frames", start: "12/20/2026", closes: "6:00 pm", broker: ["Owen Platt", "Platt & Daughters Insurance"],
     note: "Two neat shops. The client would like this in place as soon as you can.", buildings: [["41 Alder St", "Dayton", "OH", "45402", 1400000, 2011, "Masonry", "Yes"], ["908 Linden Ave", "Springfield", "OH", "45505", 1100000, 2006, "Masonry", "Yes"]], claims: [] },
   { id: "E03", business: "Kestrel Dry Goods Storage Inc", owner: "Paul Adeyemi", does: "Storage of boxed dry goods, non-hazardous", start: "02/25/2027", closes: "6:00 pm", broker: ["Carla Jennings", "Jennings Commercial Lines"],
