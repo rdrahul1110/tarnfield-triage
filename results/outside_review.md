@@ -30,3 +30,4 @@ A second AI (GPT) reviewed the code for our three agents. We tested its main cla
 - E05 (two falls at one entrance) went from "refer" to "quote", with the falls still listed. Our expected answer allows both, but only with a question for the broker, and there was none. Code now refuses a "quote" that lists a real worry without a question. It also shows that the same file can get a different recommendation on another run.
 - On S01 the Reader added up the buildings itself. Code noticed that the total is not in the document, so a person must confirm it.
 - The backup AI timed out once, and the file finished on the second try.
+- After that change, E05 and E07 were run again. Both said "quote", each with a clear question for the broker.
