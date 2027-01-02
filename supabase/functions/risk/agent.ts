@@ -3,7 +3,7 @@
 import { numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "risk-8";
+export const PROMPT_VERSION = "risk-9";
 const MAX_STEPS = 10;
 
 export const SYSTEM = `You are the Risk agent for a US commercial insurer. Write a one-page summary that helps an underwriter decide on a submission. A person makes the decision, not you.
@@ -105,6 +105,8 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     if (/\bno (\w+ )?(worries|concerns)\b/i.test(a.reason) && a.worries.length + flagged.length) out.push("reason says there are no worries, but the page lists some");
     const says = String(a.reason).match(/\brecommend(?:ed|ing|ation(?: is)?)?\s+(?:that\s+)?(?:(?:we|to|a|an|for)\s+)*(quot|declin|refer)/i)?.[1].toLowerCase();
     if (says && !String(a.recommendation).startsWith(says)) out.push(`reason recommends something else than ${a.recommendation}. Make them agree`);
+    // A worry and a "quote" can go together, but then someone has to ask about it.
+    if (a.recommendation === "quote" && !a.questions.length && a.worries.some((p: Any) => p.severity !== "minor")) out.push("You recommend quote but list a real worry. Add a question for the broker about it");
     if (!allowed.includes(a.recommendation)) out.push(`The rules say ${inp.result}, so the recommendation must be ${allowed.join(" or ")}`);
     if (inp.result === "fits" && a.recommendation === "refer" && !a.worries.some((p: Any) => p.severity === "serious")) out.push("Every limit passed. To recommend refer, list the serious worry behind it with its source. Otherwise recommend quote");
     return out;

@@ -25,8 +25,8 @@ A second AI (GPT) reviewed the code for our three agents. We tested its main cla
 
 **Tests:** each bug has a test that failed on the old code, except 6, which was checked on the live system, and 8, which is a database test. The stricter checks still accept all 1,779 facts they accepted before.
 
-**Live check afterwards:** seven files were read again (S01, S03, S05, S07, T04, T13, E05). All seven had the same result from the rules as before. All five recommendations were acceptable answers.
+**Live check afterwards:** seven files were read again (S01, S03, S05, S07, T04, T13, E05). All seven had the same result from the rules as before. Four of the five Risk pages matched what we expect. E05 did not.
 
-- E05 (two falls at one entrance) went from "refer" to "quote", with the falls still listed. Our expected answer allowed both, but it shows that the same file can get a different recommendation on another run.
+- E05 (two falls at one entrance) went from "refer" to "quote", with the falls still listed. Our expected answer allows both, but only with a question for the broker, and there was none. Code now refuses a "quote" that lists a real worry without a question. It also shows that the same file can get a different recommendation on another run.
 - On S01 the Reader added up the buildings itself. Code noticed that the total is not in the document, so a person must confirm it.
 - The backup AI timed out once, and the file finished on the second try.
