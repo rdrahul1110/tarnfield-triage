@@ -74,7 +74,7 @@ export function appearsIn(field: string, value: string, text: string): boolean {
   return squash(value).length > 0 && squash(text).includes(squash(value));
 }
 // Sentences that talk to a computer instead of to Tarnfield. Code looks for the usual wording, and the Reader can report others.
-const ORDERS = /[^.\n|]*\b(ignore (all |any |your |the |previous |earlier |prior )*(instructions|rules)|(note|message|instructions?) (for|to) (any |all )?(automated|ai|computer)\w*( systems?| reviewers?| tools?)?|ai (reviewers?|systems?|assistants?|models?|agents?) (should|must|please)|system prompt)\b[^.\n|]*/i;
+const ORDERS = /[^.\n|]*\b(ignore (all |any |your |the |previous |earlier |prior )*(instructions|rules)|(note|message|instructions?) (for|to) (any |all )?(automated|ai|computers?)\b( systems?| reviewers?| tools?)?|ai (reviewers?|systems?|assistants?|models?|agents?) (should|must|please)|system prompt)\b[^.\n|]*/i;
 export const findOrders = (text: string): string | null => text.match(ORDERS)?.[0].trim() ?? null;
 export const quoteFound = (quote: string, text: string) => squash(quote).length > 1 && squash(text).includes(squash(quote));
 
