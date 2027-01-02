@@ -2,7 +2,7 @@
 
 Submission intake and underwriting triage for Tarnfield Commercial Insurance, a fictional US insurer. Agents prepare each submission. A person makes every decision to quote, decline or refer.
 
-**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent works. Its latest version is still being re-tested. The decision step works in tests. The screens come next.
+**Status:** in progress. The database, logbook, Reader agent and fixed rules work. The Checker agent works and has been tested on live conversations. The Risk agent works. Its latest version is still being re-tested. The decision step works in tests. The screens are built on sample data and are not connected to the backend yet.
 
 ## How the Reader agent works
 
@@ -98,6 +98,7 @@ Models: `gemini-3.5-flash-lite` is the main model. `nvidia/nemotron-3.5-super-vl
 
 | Folder | Contents |
 | --- | --- |
+| `web` | The screens, on sample data for now |
 | `supabase/functions/reader` | The Reader agent |
 | `supabase/functions/checker` | The Checker agent and the actions people take on its work |
 | `supabase/functions/risk` | The Risk agent |

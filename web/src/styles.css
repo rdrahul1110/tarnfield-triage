@@ -1,0 +1,53 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@font-face { font-family: "Public Sans"; src: url("/fonts/public-sans.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+/* Cool paper and ink, with plum for anything you can press.
+   Green, amber and red only ever mean inside, senior look and outside. */
+@theme inline {
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-plum: var(--plum);
+  --color-plum-deep: var(--plum-deep);
+  --color-plum-tint: var(--plum-tint);
+  --color-in: var(--in);
+  --color-in-tint: var(--in-tint);
+  --color-look: var(--look);
+  --color-look-tint: var(--look-tint);
+  --color-out: var(--out);
+  --color-out-tint: var(--out-tint);
+  --color-mark: var(--mark);
+}
+:root {
+  --page: oklch(0.962 0.004 230);
+  --sheet: oklch(1 0 0);
+  --ink: oklch(0.27 0.025 265);
+  --soft: oklch(0.49 0.02 260);
+  --line: oklch(0.89 0.008 240);
+  --plum: oklch(0.4 0.115 345);
+  --plum-deep: oklch(0.32 0.095 345);
+  --plum-tint: oklch(0.955 0.016 345);
+  --in: oklch(0.48 0.1 158);
+  --in-tint: oklch(0.945 0.035 160);
+  --look: oklch(0.52 0.115 65);
+  --look-tint: oklch(0.95 0.05 80);
+  --out: oklch(0.49 0.17 27);
+  --out-tint: oklch(0.95 0.028 22);
+  --mark: oklch(0.93 0.09 95);
+}
+@layer base {
+  * { border-color: var(--line); }
+  body { background: var(--page); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { text-wrap: balance; line-height: 1.25; }
+  button, a { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--plum); outline-offset: 2px; border-radius: 3px; }
+  ::selection { background: var(--mark); }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
