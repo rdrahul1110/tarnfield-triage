@@ -2,7 +2,7 @@
 import { appearsIn, badFormat, findOrders, kindOf, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "reader-4";
+export const PROMPT_VERSION = "reader-6";
 export const MAX_STEPS = 14;
 
 const GENERAL = ["business_name","owners","description","business_type","states","start_date","cover_wanted","total_insured_value","alcohol_sold","alcohol_share","closing_time","broker_name","broker_company","claims_report_date","claims_period_start"];
@@ -66,6 +66,14 @@ export async function runReader(docs: Doc[], llm: Llm, log: Log) {
     if (value !== null && ["null", "tbc", "n/a", "unknown", "(blank)", "not stated"].includes(value.toLowerCase())) value = null;
     if (value !== null && kindOf(field) === "number") value = value.replace(/[$,]/g, "");
     if (value !== null) { const e = badFormat(field, value); if (e) return { error: e }; }
+    // These two are the AI's judgement, so only answers from a fixed list are accepted.
+    if (field === "business_type") {
+      // The AI sometimes adds stray symbols after a correct answer, such as: bakery},{confidence. Only the symbols are dropped.
+      const said = (value ?? "").toLowerCase().replace(/["}\]].*$/s, "").trim();
+      if (!TYPES.includes(said)) return { error: `business_type must be exactly one of: ${TYPES.join(", ")}. Pick the closest from the description, or other. It cannot be blank` };
+      value = said;
+    }
+    if (value !== null && field === "alcohol_sold" && !["yes", "no"].includes(value = value.toLowerCase())) return { error: "alcohol_sold must be yes or no" };
     const quote = r.quote ? String(r.quote) : null;
     // The check is done by code against the file's own text, not by asking the AI whether it is sure.
     let verified = false;

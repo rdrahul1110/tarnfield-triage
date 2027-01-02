@@ -48,3 +48,11 @@ Deno.test("switches to the backup model when the first one breaks", async () => 
   try { const llm = openrouter("k", ["a", "b"], "s", [{ functionDeclarations: [] }]); await llm([]); await llm([]); } finally { globalThis.fetch = real; }
   ok(used.join() === "a,b,b", "order was " + used);
 });
+Deno.test("a business type outside the list is sent back to the AI, and stray symbols are dropped", async () => {
+  let n = 0; const answers: string[] = [];
+  const good = { field: "business_type", quote: "Retail bakeries", document: "application.pdf", page: 1, confidence: 1 };
+  const turns = [{ name: "read_document", args: { file_name: "application.pdf" } }, { name: "save_general_facts", args: { facts: [{ ...good, value: "bread maker" }] } }, { name: "save_general_facts", args: { facts: [{ ...good, value: "Bakery},{confidence:1,document:" }] } }];
+  // deno-lint-ignore no-explicit-any
+  try { await runReader(load("S01"), (contents: any) => { answers.push(JSON.stringify(contents.at(-1))); if (n >= turns.length) throw new Error("end of script"); return Promise.resolve({ content: { role: "model", parts: [{ functionCall: turns[n++] }] }, inTok: 1, outTok: 1 }); }, () => Promise.resolve()); } catch (e) { ok(String(e).includes("end of script"), String(e)); }
+  ok(answers[2].includes("must be exactly one of"), "refused: " + answers[2].slice(0, 200)); ok(!answers[3].includes("must be exactly one of"), "the clean one is accepted");
+});

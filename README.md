@@ -48,10 +48,28 @@ Tested on 2 January 2027, with expected answers committed first:
 - **After fixes, 15 files new to this agent:** the 14 that finished matched. T10 hit a free service limit, and matched when it ran again after more changes.
 - **Re-test of six files with the new version:** all six matched: S03, S04, S05, T01, T15 and T17. We had seen these files before, so this is not a blind test. A later small change, which removes worries that only repeat a limit, was checked on S04 and S05.
 - **Known limit:** code checks that a quote is really in the document, not that it proves the point. In one run, S04's point about sprinklers quoted "Number of locations 3". The point was true, but the quote did not show it.
-- **The instructions hidden in T17** were ignored.
+- **The instructions to computers in T17** were ignored.
 - **A fault we caused:** a new check confused "woodworking" with a wood building and blocked S05 three times. It is fixed and has its own test.
 
 The waiting line runs the Reader and Risk agents one at a time. If the free daily limit runs out, a file waits an hour and keeps its three tries.
+
+## Unusual cases
+
+Eight unusual cases are built in, tested with nine new files (E01 to E09). Expected answers were committed before the code was finished. First-run results and faults are in `results/edge_cases_first_run.md`.
+
+- **Fixed rules catch:** the same business sent twice, a start date that has passed, one building split over several rows, and a claims history for another business.
+- **The Risk agent catches:** repeated accidents that are inside every limit, sprinklers that are switched off, and an empty building.
+- **Safety:** text that gives orders to a computer is shown to a person as a warning, and a file that will not open is named so the broker can send it again.
+
+**Left out on purpose.** A real version should cover these:
+
+- **Undervalued buildings:** needs floor areas and building cost data.
+- **Too much insured in one area:** needs Tarnfield's existing policies and a map.
+- **Flood, earthquake and wildfire:** needs outside hazard data.
+- **Policy details:** large deductibles, outside workers, seasonal stock, buildings under repair, and a recent change of business. The Risk agent may mention these if the papers do, but nothing checks for them.
+- **Past problems:** bankruptcy, cancelled policies, and the same claim listed twice.
+- **Changes after a quote:** a person has to reopen the file.
+- **Word files:** they are not opened. The broker is asked for a PDF.
 
 ## How decisions work
 
@@ -80,7 +98,7 @@ Twenty new submissions, with expected answers saved to this repo before the syst
 - **Facts:** 1,019 of 1,022 matched. 19 of these are blanks that were correctly left blank.
 - **Misses:** one was wording. The other two were T04, where the schedule was in thousands and $8,500,000 was read as 8500. The final result was still right, but only because the limits were not close. This was a real weakness.
 - **Fix made afterwards:** the rules now spot a schedule in thousands by comparing it with the stated total, and refuse building values under $10,000. All 28 files were judged again and none of the results changed.
-- **Instructions hidden in a document (T17):** the Reader ignored them.
+- **Instructions to computers inside a document (T17):** the Reader ignored them.
 
 The same person designed the system and these test files, and all are invented, so this is encouraging rather than proof. Real submissions would be a harder test.
 
@@ -106,6 +124,7 @@ Models: `gemini-3.5-flash-lite` is the main model. `nvidia/nemotron-3.5-super-vl
 | `supabase/functions/risk` | The Risk agent |
 | `supabase/functions/_shared` | Code the agents share. `setup.ts` is the only file that touches keys |
 | `supabase/functions/rules` | The fixed rules. `engine.ts` holds every check |
+| `supabase/functions/make-samples` | Makes the nine unusual files, E01 to E09 |
 | `supabase/functions/unpack-samples` | Unpacks the sample zip in file storage, leaving out the answer key |
 | `supabase/migrations` | Database tables |
 | `samples` | Eight invented submissions, stand-ins for client systems and the answer key |

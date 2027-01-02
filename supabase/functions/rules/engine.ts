@@ -1,6 +1,6 @@
 // The fixed rules. No AI here: the same facts always give the same answer.
 // Limits come from the database, so they can change without changing this code.
-export const ENGINE_VERSION = "rules-5";
+export const ENGINE_VERSION = "rules-7";
 
 export type Fact = { grp: string; item_no: number; field: string; value: string | null; document: string; needs_check: boolean };
 // A correction that a person has confirmed, for example from a broker's reply.
@@ -96,20 +96,23 @@ export function assess(inp: Input) {
   const cover = said("cover_wanted").map((f) => f.value!.toLowerCase()).join(" ");
   const needsValues = !cover || cover.includes("property");
   if (!locations.length) missing("Schedule of locations", "No buildings are listed");
-  for (const [f, label] of [["address", "address"], ["insured_value", "insured value"], ["year_built", "year built"], ["construction", "construction type"], ["sprinklers", "sprinkler details"]]) {
+  for (const [f, label] of [["address", "address"], ["state", "state"], ["insured_value", "insured value"], ["year_built", "year built"], ["construction", "construction type"], ["sprinklers", "sprinkler details"]]) {
     if (f === "insured_value" && !needsValues) continue;
     const w = locations.map((l, i) => l[f] ? "" : place(l, i)).filter(Boolean);
     if (w.length) missing(`Building ${label}`, `No ${label} for ${list(w)}`);
   }
   const report = one("claims_report_date"), from = one("claims_period_start");
-  if (!report) missing("Claims history date", "The claims history does not show when it was issued");
+  const lostClaims = said("cannot_open").some((f) => /claim|loss/i.test(f.document));
+  if (!report && lostClaims) { /* The gap below asks for a copy we can open. */ }
+  else if (!report) missing("Claims history date", "The claims history does not show when it was issued");
   else if (daysBetween(report, received_on) > 90) missing("Recent claims history", `The claims history is ${daysBetween(report, received_on)} days old. It must be issued within 90 days`);
 
   // The claims history must be for this business. A shared word, such as a trading name, only needs confirming.
-  const main = one("business_name");
+  const main = one("business_name"); let wrongClaims = false;
   for (const f of said("business_name").filter((x) => /claim|loss/i.test(x.document))) {
     if (!main || sameName(f.value!, main)) continue;
     const related = core(f.value!).some((w) => core(main).includes(w));
+    if (!related) wrongClaims = true;
     (related ? conflict : missing)("Claims history for this business", `${file(f.document)} is for ${f.value}, not ${main}${related ? ". They may be related" : ""}`);
   }
   for (const f of said("cannot_open")) missing("Documents we can open", `${f.document} could not be opened. ${f.value}`);
@@ -121,7 +124,7 @@ export function assess(inp: Input) {
   const typeResult = (t: string): Outcome => T.outside.includes(t) ? "outside" : T.fits.includes(t) ? "fits" : "review";
   const types = [...new Set(said("business_type").map((f) => f.value!.toLowerCase()))], known = types.filter((t) => t !== "other");
   const worst = (known.length ? known : types).sort((a, b) => rank[typeResult(b)] - rank[typeResult(a)])[0];
-  if (!worst) add("Business type", "unknown", "The type of business is not clear");
+  if (!worst) { missing("Type of business", "The type of business is not clear. Someone at Tarnfield needs to choose it"); add("Business type", "unknown", "The type of business is not clear"); }
   else {
     const o = typeResult(worst);
     add("Business type", o, o === "fits" ? `${cap(worst)} is a type Tarnfield wants` : o === "outside" ? `${cap(worst)} is a type Tarnfield does not insure` : T.review.includes(worst) ? `${cap(worst)} needs a senior look` : "This type of business is not in the guide, so a person must look");
@@ -175,7 +178,9 @@ export function assess(inp: Input) {
   const cost = recent.reduce((a, c) => a + Number(c.paid ?? 0) + Number(c.reserved ?? 0), 0);
   const noAmount = recent.filter((c) => !c.paid && !c.reserved).length;
   if (noAmount) missing("Claim amounts", `${noAmount} claim(s) have no amount`);
-  if (!claims.length && !report && !from) { add("Number of claims", "unknown", "There is no claims history to check"); add("Cost of claims", "unknown", "There is no claims history to check"); }
+  const noClaims = !claims.length && !report && !from;
+  if (wrongClaims) { add("Number of claims", "unknown", "The claims history is for another business"); add("Cost of claims", "unknown", "The claims history is for another business"); }
+  else if (noClaims) { add("Number of claims", "unknown", "There is no claims history to check"); add("Cost of claims", "unknown", "There is no claims history to check"); }
   else {
     band("Number of claims", recent.length, L.claims_count_5y, String, "The number of claims in 5 years");
     if (old) checks.at(-1)!.reason += `. ${old} older claim(s) not counted`;
@@ -241,6 +246,6 @@ export function assess(inp: Input) {
     who_can_quote: { stopped: "Compliance must clear it first", outside: "Chief Underwriting Officer, as a recorded exception", review: "Senior underwriter", fits: "Underwriter", no_result: "Nobody until it is complete" }[result]! + (incomplete && (result === "fits" || result === "review") ? ", once complete" : ""),
     checks, gaps, sanctions_hits, points, total_points: points ? Object.values(points).reduce((a, b) => a + b, 0) : null,
     facts_to_confirm: facts.filter((f) => f.needs_check && f.value !== null).length,
-    figures: { total_value: total, largest_building: allValues ? Math.max(...values as number[], ...shared.map((s) => s.total)) : null, claims_count: recent.length, claims_cost: cost, days_to_start: days },
+    figures: { total_value: total, largest_building: allValues ? Math.max(...values as number[], ...shared.map((s) => s.total)) : null, claims_count: noClaims || wrongClaims ? null : recent.length, claims_cost: noClaims || wrongClaims ? null : cost, days_to_start: days },
   };
 }

@@ -3,7 +3,7 @@
 import { numbersIn, openDoc, quoteFound, scanImages, type Doc, type ReadDoc } from "../_shared/documents.ts";
 import { type Any, base64, type Llm, type Log, runLoop } from "../_shared/agent_loop.ts";
 
-export const PROMPT_VERSION = "risk-6";
+export const PROMPT_VERSION = "risk-7";
 const MAX_STEPS = 10;
 
 export const SYSTEM = `You are the Risk agent for a US commercial insurer. Write a one-page summary that helps an underwriter decide on a submission. A person makes the decision, not you.
@@ -127,7 +127,7 @@ export async function runRisk(inp: Input, llm: Llm, log: Log) {
     const problems = check(a);
     await log("save_summary", { problems });
     if (problems.length) { if (++tries > 6) throw new Error(`Could not finish: ${problems.slice(0, 4).join("; ")}`); return { out: { saved: false, problems } }; }
-    a.worries = a.worries.filter((p: Any) => !flagged.some((c) => onlyRepeats(String(p.text), c.reason)));
+    a.worries = a.worries.filter((p: Any) => !flagged.some((c) => onlyRepeats(String(p.text), c.reason) || (c.check === "Same business sent twice" && /\b(twice|duplicate\w*|same business)\b/i.test(String(p.text)))));
     // Added by code, so nothing the rules found can be left out or reworded.
     a.worries.push(...flagged.map((c) => ({ text: c.reason, severity: c.outcome === "outside" ? "serious" : "moderate", source_type: "rule", check: c.check })));
     for (const p of [...a.strengths, ...a.worries, ...a.unknowns]) { if (p.source_type === "document") delete p.check; else { delete p.document; delete p.quote; } }
