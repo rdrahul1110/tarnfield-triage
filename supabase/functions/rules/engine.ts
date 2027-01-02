@@ -1,11 +1,9 @@
 // The fixed rules. No AI here: the same facts always give the same answer.
 // Limits come from the database, so they can change without changing this code.
 export const ENGINE_VERSION = "rules-8";
-import { kindOf } from "../_shared/facts.ts";
+import { type Fact, kindOf } from "../_shared/facts.ts";
+export { applyUpdates, type Fact, type Update } from "../_shared/facts.ts";
 
-export type Fact = { grp: string; item_no: number; field: string; value: string | null; document: string; needs_check: boolean };
-// A correction that a person has confirmed, for example from a broker's reply.
-export type Update = { grp: string; item_no: number; field: string; value: string | null; source: string };
 type Band = { fits_max: number; review_max: number };
 export type Rules = {
   states: string[]; business_types: { fits: string[]; review: string[]; outside: string[] };
@@ -51,17 +49,6 @@ function clock(v: string): number | null {
   const m = v.trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm)?$/);
   if (!m) return null;
   return ((Number(m[1]) % (m[3] ? 12 : 24)) + (m[3] === "pm" ? 12 : 0)) * 60 + Number(m[2] ?? 0);
-}
-
-// Confirmed corrections replace the earlier value in the sums. The original facts stay in the record.
-export function applyUpdates(facts: Fact[], updates: Update[]): Fact[] {
-  let out = [...facts];
-  for (const u of updates) {
-    out = out.filter((f) => !(f.grp === u.grp && f.item_no === u.item_no && f.field === u.field));
-    if (u.field === "removed" && u.value === "yes") { out = out.filter((f) => !(f.grp === u.grp && f.item_no === u.item_no)); continue; }
-    out.push({ grp: u.grp, item_no: u.item_no, field: u.field, value: u.value, document: u.source, needs_check: false });
-  }
-  return out;
 }
 
 export function assess(inp: Input) {

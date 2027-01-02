@@ -1,4 +1,19 @@
 // What a fact may look like. Used for what the Reader saves, what a broker answers, and what a person corrects.
+export type Fact = { grp: string; item_no: number; field: string; value: string | null; document: string; needs_check: boolean };
+// A correction that a person has confirmed, for example from a broker's reply.
+export type Update = { grp: string; item_no: number; field: string; value: string | null; source: string };
+
+// Confirmed corrections replace the earlier value in the sums. The original facts stay in the record.
+export function applyUpdates(facts: Fact[], updates: Update[]): Fact[] {
+  let out = [...facts];
+  for (const u of updates) {
+    out = out.filter((f) => !(f.grp === u.grp && f.item_no === u.item_no && f.field === u.field));
+    if (u.field === "removed" && u.value === "yes") { out = out.filter((f) => !(f.grp === u.grp && f.item_no === u.item_no)); continue; }
+    out.push({ grp: u.grp, item_no: u.item_no, field: u.field, value: u.value, document: u.source, needs_check: false });
+  }
+  return out;
+}
+
 export const DATE_FIELDS = new Set(["start_date", "date_of_loss", "claims_report_date", "claims_period_start"]);
 export const NUMBER_FIELDS = new Set(["total_insured_value", "alcohol_share", "insured_value", "year_built", "paid", "reserved"]);
 export const kindOf = (f: string) => DATE_FIELDS.has(f) ? "date" : NUMBER_FIELDS.has(f) ? "number" : "text";
