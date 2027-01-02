@@ -71,11 +71,15 @@ Eight unusual cases are built in, tested with nine new files (E01 to E09). Expec
 - **Changes after a quote:** a person has to reopen the file.
 - **Word files:** they are not opened. The broker is asked for a PDF.
 
+## Outside review, 3 January 2027
+
+A second AI reviewed the agent code and found real bugs, including a $60M building that passed every limit. They are fixed, each with a test. What we accepted, changed and left out is in `results/outside_review.md`.
+
 ## How decisions work
 
 - **Who decides:** a file inside every limit can be quoted by any underwriter. A file over a review limit needs a senior underwriter. A file outside the limits needs the Chief Underwriting Officer, and is marked as an exception. Anyone at underwriter level can decline.
 - **Reasons:** every decision needs one. If it differs from the recommendation, the person must also say why.
-- **Blocked until ready:** a quote is refused while something is missing, a broker question is unanswered, a change is unconfirmed, or facts from a scan have not been checked by a person.
+- **Blocked until ready:** a quote is refused while something is missing, two papers disagree and nobody has settled it, a broker question is unanswered, a change is unconfirmed, or facts from a scan have not been checked by a person.
 - **The record:** each decision keeps a copy of the documents, facts, rule results, limits version, recommendation and AI model used. It cannot be edited. A wrong click is undone by reopening the file, and both steps stay in the record.
 - **Referrals:** a referred file can only be decided by someone at that level or above.
 - **Compliance:** only Compliance can clear or block a possible sanctions match. Other staff see that the file is with Compliance, but not why. Clearing a match skips only that exact person and list entry.
